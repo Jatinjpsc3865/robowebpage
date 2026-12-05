@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, MapPin, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Clock, MapPin, ShieldCheck } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 interface ScheduleBlock {
@@ -21,125 +21,132 @@ interface DaySchedule {
 const SCHEDULE_DAYS: DaySchedule[] = [
   {
     id: 'day-1',
-    tabLabel: 'DAY 01: KICKOFF & OPEN PLAY',
+    tabLabel: 'DAY 01: OPEN PLAY & REGISTRATIONS',
     shortLabel: 'DAY 01',
-    subtitle: 'Walk-In Desk Launches • 1v1 & 2v2 Practice Runs • First Bracket Locks',
+    subtitle: 'Open Play (1v1 & 2v2 Walk-In Matches) + On-Spot Event 2 Tournament Registrations',
     blocks: [
       {
-        time: '09:30 AM – 10:30 AM',
-        title: 'Walk-In Desk Opening & Bracket Check-In',
-        tag: 'DESK OPEN',
-        detail: 'First-come, first-served registration opens for the 16-Squad Knockout & Open Play.',
-        highlight: 'red',
-      },
-      {
-        time: '10:30 AM – 01:30 PM',
-        title: '1v1 & 2v2 Open Play Arena',
+        time: 'WALK-IN SESSIONS',
+        title: '1v1 & 2v2 Open Play (Walk-In Matches)',
         tag: 'OPEN PLAY',
-        detail: 'Drop in with your phone controller, test 4WD handling, and challenge rival squads.',
+        detail:
+          'Open to all Techfest visitors. Walk up, pay at the Arena Desk (₹50/player for 1v1 • ₹100/team for 2v2), and play 8-minute friendly matches (2 × 4-minute halves).',
         highlight: 'green',
       },
       {
-        time: '02:30 PM – 05:30 PM',
-        title: 'Knockout Bracket Seeding & Exhibition Scrims',
-        tag: 'SEEDING',
-        detail: 'Locked squads run official calibration bouts and lock Day 2 Round of 16 fixtures.',
+        time: 'ARENA DESK',
+        title: 'On-Spot Event 2 Tournament Registrations',
+        tag: 'DESK REG OPEN',
+        detail:
+          'Lock your slot on the spot for the 1v1 Knockout (₹200/player) and 2v2 Knockout (₹300/team) brackets. Target 16 slots per bracket (minimum 12 entries required).',
+        highlight: 'red',
+      },
+      {
+        time: 'BROWSER CONTROL',
+        title: 'ESP32/ESP8266 Wi-Fi Pairing & Bot Allocation',
+        tag: 'ZERO APP INSTALL',
+        detail:
+          'Connect your smartphone or laptop to the dedicated arena Wi-Fi and test one of 6 identical organiser-supplied 4WD bots (with 2 dedicated backup bots on standby).',
         highlight: 'amber',
       },
     ],
   },
   {
     id: 'day-2',
-    tabLabel: 'DAY 02: KNOCKOUT QUALIFIERS',
+    tabLabel: 'DAY 02: OPEN PLAY & 1V1 TOURNAMENT',
     shortLabel: 'DAY 02',
-    subtitle: 'Round of 16 Eliminations • Quarter-Final Brackets • Mid-Day Open Play',
+    subtitle: 'Open Play + 1v1 Knockout Tournament (~3 hours)',
     blocks: [
       {
-        time: '09:30 AM – 10:15 AM',
-        title: 'Day 2 Desk Re-Check & Standby Waitlist',
-        tag: 'DESK CHECK',
-        detail: 'Confirmed squads check in 10 mins prior; standby duos fill any forfeited slots.',
-        highlight: 'red',
-      },
-      {
-        time: '10:30 AM – 01:30 PM',
-        title: 'Round of 16 Knockout Qualifiers',
-        tag: 'R16 BRACKET',
-        detail: '8 high-intensity 2v2 elimination matches (2 × 2-min halves + Golden Goal).',
-        highlight: 'amber',
-      },
-      {
-        time: '02:00 PM – 03:30 PM',
-        title: '1v1 Speed-Dribble Open Play Window',
+        time: 'WALK-IN SESSIONS',
+        title: '1v1 & 2v2 Open Play Matches',
         tag: 'OPEN PLAY',
-        detail: 'Arena opens between tournament blocks for walk-in solo players and fresh challengers.',
+        detail:
+          'Friendly walk-in matches continue at the Arena Desk (₹50/player for 1v1 • ₹100/team for 2v2). All matches run 8 minutes total (2 × 4-minute halves).',
         highlight: 'green',
       },
       {
-        time: '03:45 PM – 05:45 PM',
-        title: 'Quarter-Finals Showdown',
-        tag: 'TOP 8',
-        detail: 'Top 8 squads battle for the 4 Semi-Final berths under full arena telemetry.',
+        time: '~3 HOURS • KNOCKOUT',
+        title: '1v1 Knockout Tournament',
+        tag: '1V1 BRACKET',
+        detail:
+          'Single-elimination bracket for 16 target players (min 12 entries). One match at a time, 8 minutes (2 × 4-minute halves), no third-place match. Prizes: ₹1,200 (1st) & ₹800 (2nd) + Certificates.',
         highlight: 'amber',
       },
     ],
   },
   {
     id: 'day-3',
-    tabLabel: 'DAY 03: SEMIS & GRAND FINALE',
+    tabLabel: 'DAY 03: 2V2 TOURNAMENT & FINALS',
     shortLabel: 'DAY 03',
-    subtitle: 'Semi-Finals • All-Star 1v1 Showcase • Championship Trophy Match',
+    subtitle: 'Open Play + 2v2 Knockout Tournament, Grand Finals & Prize Distribution (~3 hours)',
     blocks: [
       {
-        time: '10:00 AM – 11:30 AM',
-        title: 'Final Open Play & Fan Showmatches',
+        time: 'WALK-IN SESSIONS',
+        title: 'Final Day Open Play Matches',
         tag: 'OPEN PLAY',
-        detail: 'Last chance for walk-in challengers to take the 4WD bots onto the turf.',
+        detail:
+          'Walk-in 1v1 (2 robots in play) and 2v2 (4 robots in play) friendly matches—8 minutes total (2 × 4-minute halves).',
         highlight: 'green',
       },
       {
-        time: '12:00 PM – 01:30 PM',
-        title: 'Knockout Semi-Finals',
-        tag: 'TOP 4',
-        detail: 'Two back-to-back best-of-one semi-finals with live referee kill-switch oversight.',
+        time: '~3 HOURS • KNOCKOUT',
+        title: '2v2 Knockout Tournament',
+        tag: '2V2 BRACKET',
+        detail:
+          'Single-elimination bracket for 16 target teams (min 12 entries). Four active bots on pitch, one match at a time (2 × 4-minute halves, no third-place playoff).',
         highlight: 'amber',
       },
       {
-        time: '03:00 PM – 04:30 PM',
-        title: 'Grand Finale & Championship Ceremony',
-        tag: 'FINALS',
-        detail: 'Crown the 4WD Robo-Football Champions at the Central Arena Pitch.',
+        time: 'GRAND FINALE',
+        title: 'Grand Finals & Prize Distribution',
+        tag: 'FINALS & PRIZES',
+        detail:
+          'Championship match for ₹1,700 (1st) & ₹1,000 (2nd) + Certificates, final prize pool announcement, and Official Participation Certificates for all participants.',
         highlight: 'red',
       },
     ],
   },
 ];
 
-const ARENA_RULES = [
+interface ArenaRule {
+  num: string;
+  title: string;
+  detail: string;
+  highlightBadge?: string;
+}
+
+const ARENA_RULES: ArenaRule[] = [
   {
     num: '01',
-    title: 'Match Duration: 2 × 2-Min Halves',
-    detail: 'Each match runs two 2-minute halves with a 30-second side swap & battery check.',
+    title: 'Identical Organiser Bots',
+    detail: 'All players use identical organiser-supplied 4WD robots (no personal bots allowed).',
+    highlightBadge: '6 IDENTICAL BOTS',
   },
   {
     num: '02',
-    title: 'Golden Goal Tiebreaker',
-    detail: 'Tied at full time? Sudden-death overtime starts immediately — next goal wins.',
+    title: 'Match Format',
+    detail:
+      'All Open Play and Tournament matches run for 8 minutes (two 4-minute halves), played one match at a time.',
+    highlightBadge: '2 × 4-MINUTE HALVES',
   },
   {
     num: '03',
-    title: 'Zero Physical Interference',
-    detail: 'Drivers stay behind the perimeter rail. Touching bots or the ball on pitch = instant foul.',
+    title: 'Single-Elimination & No 3rd-Place Match',
+    detail: 'Tournament brackets follow single elimination with no third-place playoff.',
+    highlightBadge: 'NO 3RD-PLACE MATCH',
   },
   {
     num: '04',
-    title: 'Referee Kill-Switch Authority',
-    detail: 'Track marshals hold master RF cutoffs for flipped bots, battery swaps, or unsafe pins.',
+    title: 'Minimum Bracket Threshold',
+    detail:
+      'Target minimum of 12 entries per bracket; otherwise, the bracket may be merged or postponed.',
+    highlightBadge: '12-ENTRY MINIMUM RULE',
   },
   {
     num: '05',
-    title: 'Walk-In Forfeit Timer',
-    detail: 'Report to the Arena Desk 10 mins early. A 3-minute no-show at match call forfeits the slot.',
+    title: 'Referee Authority',
+    detail: 'Referee decisions on the pitch are final.',
   },
 ];
 
@@ -155,7 +162,18 @@ function getTagClasses(highlight?: ScheduleBlock['highlight']) {
 
 export function ScheduleAndRules() {
   const [activeDayId, setActiveDayId] = useState<string>(SCHEDULE_DAYS[0].id);
+  const [openRules, setOpenRules] = useState<Record<string, boolean>>({
+    '01': true,
+    '02': true,
+    '03': true,
+    '04': true,
+    '05': true,
+  });
   const currentDay = SCHEDULE_DAYS.find((d) => d.id === activeDayId) ?? SCHEDULE_DAYS[0];
+
+  const toggleRule = (num: string) => {
+    setOpenRules((prev) => ({ ...prev, [num]: !prev[num] }));
+  };
 
   return (
     <section
@@ -310,24 +328,60 @@ export function ScheduleAndRules() {
                 </div>
 
                 <ol className="space-y-3">
-                  {ARENA_RULES.map((rule) => (
-                    <li
-                      key={rule.num}
-                      className="border border-[#00E676]/20 bg-[#0B0F19]/90 p-3.5 flex items-start gap-3.5"
-                    >
-                      <span className="font-mono-hud text-sm font-bold text-[#00E676] border border-[#00E676]/40 bg-[#111827] px-2 py-1 hud-chamfer-sm shrink-0">
-                        {rule.num}
-                      </span>
-                      <div className="min-w-0">
-                        <h4 className="font-display text-sm sm:text-base font-bold italic uppercase text-[#F8FAFC]">
-                          {rule.title}
-                        </h4>
-                        <p className="mt-1 text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
-                          {rule.detail}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                  {ARENA_RULES.map((rule) => {
+                    const isOpen = !!openRules[rule.num];
+                    return (
+                      <li
+                        key={rule.num}
+                        className="border border-[#00E676]/25 bg-[#0B0F19]/90"
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => toggleRule(rule.num)}
+                          className="w-full p-3.5 flex items-start justify-between gap-3 text-left cursor-pointer hover:bg-[#111827]/60 transition-colors"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <span className="font-mono-hud text-sm font-bold text-[#00E676] border border-[#00E676]/40 bg-[#111827] px-2 py-1 hud-chamfer-sm shrink-0">
+                              {rule.num}
+                            </span>
+                            <div className="min-w-0">
+                              <h4 className="font-display text-sm sm:text-base font-bold italic uppercase text-[#F8FAFC]">
+                                {rule.title}
+                              </h4>
+                              {rule.highlightBadge && (
+                                <span className="mt-1 inline-block font-mono-hud text-[10px] font-bold tracking-[0.14em] border border-[#FFB300]/50 bg-[#FFB300]/15 text-[#FFB300] px-2 py-0.5">
+                                  {rule.highlightBadge}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <ChevronDown
+                            className={`h-4 w-4 text-[#00E676] shrink-0 mt-1 transition-transform duration-200 ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        <AnimatePresence initial={false}>
+                          {isOpen && (
+                            <motion.div
+                              initial={{ opacity: 0, y: -4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{ duration: 0.18, ease: 'easeOut' }}
+                              className="px-3.5 pb-3.5 pl-14 border-t border-white/5 pt-2"
+                            >
+                              <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+                                {rule.detail}
+                              </p>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </li>
+                    );
+                  })}
                 </ol>
               </div>
 

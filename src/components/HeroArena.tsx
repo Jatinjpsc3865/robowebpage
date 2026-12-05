@@ -1,9 +1,9 @@
-import { CalendarPlus, Share2, ShieldAlert, Trophy, Users, Zap } from 'lucide-react';
+import { CalendarPlus, Coins, Share2, ShieldAlert, Trophy, Users, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 function buildWhatsAppShareUrl(): string {
   const message =
-    'Squad up for ROBO-FOOTBALL (4WD RC Arena Showdown) at Techfest! No bot needed — 4WD RC bots are provided and we drive from our phones. Walk-in desk registration only (16 Knockout slots, first-come first-served). Down for 2v2?';
+    'Squad up for ROBO-FOOTBALL (Remote-Controlled Robot Football Event) at Techfest! Open Play starts from ₹50 (1v1 ₹50/player, 2v2 ₹100/team) plus 1v1 & 2v2 Knockout Tournaments with a ₹4,700+ prize pool! Identical 4WD bots provided & browser control (no app install). Strictly On-Spot IRL Walk-In Desk Registration. Down to play?';
   return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 
@@ -30,8 +30,8 @@ function downloadDeskReminderIcs(): void {
     `DTSTAMP:${formatLocal(now)}`,
     `DTSTART:${formatLocal(target)}`,
     `DTEND:${formatLocal(end)}`,
-    'SUMMARY:ROBO-FOOTBALL Day 1 Walk-In Desk Opening',
-    'DESCRIPTION:IRL Walk-In Registration ONLY (16 Knockout Slots - First-Come, First-Served). Bring your charged smartphone & College ID. 4WD RC bots are provided at the Arena.',
+    'SUMMARY:ROBO-FOOTBALL Day 1 Arena Desk Opening',
+    'DESCRIPTION:3-Day Interactive Techfest Event. Strictly On-Spot IRL Walk-In Registration at the Arena Desk (Zero online forms). Open Play from ₹50 (1v1 ₹50/player, 2v2 ₹100/team) + 1v1 & 2v2 Knockout Tournaments (₹4,700+ Prize Pool). 6 identical 4WD bots provided, browser control on smartphone/laptop (zero app install).',
     'LOCATION:Techfest Central Robo-Arena (Main Quad)',
     'STATUS:CONFIRMED',
     'BEGIN:VALARM',
@@ -56,22 +56,28 @@ function downloadDeskReminderIcs(): void {
 
 const TELEMETRY_PILLS = [
   {
-    icon: Trophy,
-    label: '16 TOURNAMENT SLOTS',
-    sub: 'KNOCKOUT BRACKET',
-    accent: 'text-[#FFB300]',
+    icon: Zap,
+    label: 'OPEN PLAY FROM ₹50',
+    sub: '1V1 ₹50/PLAYER • 2V2 ₹100/TEAM',
+    accent: 'text-[#00E676]',
   },
   {
     icon: Users,
-    label: '1v1 & 2v2 OPEN PLAY',
-    sub: 'DROP-IN ARENA MATCHES',
+    label: '1V1 & 2V2 KNOCKOUTS',
+    sub: '16 TARGET SLOTS PER BRACKET',
     accent: 'text-[#00E676]',
   },
   {
-    icon: Zap,
-    label: '3 DAYS OF ACTION',
-    sub: 'ZERO BOT REQUIRED',
-    accent: 'text-[#00E676]',
+    icon: Trophy,
+    label: '₹4,700+ PRIZE POOL',
+    sub: 'CASH PRIZES + CERTIFICATES',
+    accent: 'text-[#FFB300]',
+  },
+  {
+    icon: Coins,
+    label: 'ON-SPOT DESK REG',
+    sub: 'WALK UP, PAY & PLAY • NO FORM',
+    accent: 'text-[#FF1744]',
   },
 ];
 
@@ -185,10 +191,10 @@ export function HeroArena() {
       {/* Top HUD Metadata Row */}
       <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3">
         <div className="font-mono-hud text-[11px] sm:text-xs uppercase tracking-[0.18em] text-[#94A3B8]">
-          <span className="text-[#00E676]">SYS://</span>TECHFEST ARENA SHOWDOWN • 4WD RC EDITION
+          <span className="text-[#00E676]">SYS://</span>3-DAY INTERACTIVE TECHFEST EVENT
         </div>
         <div className="font-mono-hud text-[11px] sm:text-xs uppercase tracking-[0.16em] text-[#FFB300]">
-          NO APP DOWNLOAD • BROWSER GAMEPAD
+          ZERO APP INSTALL • BROWSER CONTROL
         </div>
       </div>
 
@@ -206,7 +212,7 @@ export function HeroArena() {
           </span>
           <ShieldAlert className="h-3.5 w-3.5 text-[#FF1744]" aria-hidden="true" />
           <span className="font-mono-hud text-[11px] sm:text-xs font-bold tracking-[0.16em] text-[#F8FAFC]">
-            IRL WALK-IN DESK • FIRST-COME, FIRST-SERVED
+            ON-SPOT DESK REGISTRATION • WALK UP, PAY &amp; PLAY
           </span>
         </motion.div>
 
@@ -217,8 +223,8 @@ export function HeroArena() {
           transition={{ duration: 0.45, delay: 0.08, ease: 'easeOut' }}
           className="max-w-4xl"
         >
-          <p className="font-mono-hud text-xs sm:text-sm font-semibold uppercase tracking-[0.28em] text-[#00E676] mb-2">
-            [ ARENA EVENT // 4WD RC SOCCER ]
+          <p className="font-mono-hud text-xs sm:text-sm font-semibold uppercase tracking-[0.22em] text-[#00E676] mb-2">
+            [ REMOTE-CONTROLLED ROBOT FOOTBALL EVENT ]
           </p>
           <h1
             id="hero-title"
@@ -226,6 +232,9 @@ export function HeroArena() {
           >
             ROBO-<span className="text-[#00E676]">FOOTBALL</span>
           </h1>
+          <p className="mt-3 font-mono-hud text-xs sm:text-sm uppercase tracking-[0.2em] text-[#FFB300]">
+            HANDS-ON ROBOTICS • TEAMWORK • COMPETITION
+          </p>
         </motion.div>
 
         {/* Subheadline */}
@@ -235,8 +244,9 @@ export function HeroArena() {
           transition={{ duration: 0.45, delay: 0.16, ease: 'easeOut' }}
           className="mt-5 max-w-2xl text-base sm:text-lg lg:text-xl leading-relaxed text-[#94A3B8]"
         >
-          No Bot Required. Grab a Phone Controller, Claim a Slot at the Arena Desk, and Dominate
-          the <span className="text-[#F8FAFC] font-medium">3-Day Pitch</span>.
+          Walk up, pay at the Arena Desk, and pilot identical 4WD bots straight from your phone or
+          laptop across <span className="text-[#F8FAFC] font-medium">Open Play</span> and{' '}
+          <span className="text-[#F8FAFC] font-medium">1v1 &amp; 2v2 Knockout Tournaments</span>.
         </motion.p>
 
         {/* Primary Action Buttons (Zero Forms) */}
@@ -273,13 +283,13 @@ export function HeroArena() {
         </motion.div>
 
         <p className="mt-3 font-mono-hud text-[11px] tracking-wider text-[#94A3B8]">
-          STRICTLY IRL WALK-IN REGISTRATION AT ARENA DESK • ZERO ONLINE FORMS
+          STRICTLY ON-SPOT IRL WALK-IN AT THE ARENA DESK • ZERO ONLINE FORMS
         </p>
       </div>
 
       {/* Bottom Live HUD Telemetry Strip */}
       <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {TELEMETRY_PILLS.map((item, idx) => {
             const Icon = item.icon;
             return (

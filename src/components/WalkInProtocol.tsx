@@ -5,37 +5,37 @@ const PROTOCOL_STEPS = [
   {
     step: '01',
     tag: 'SQUAD_ASSEMBLY',
-    title: 'FORM YOUR DUO (OR GO SOLO)',
+    title: 'CHOOSE 1V1 OR 2V2',
     description:
-      'Bring 1 teammate for the 16-Team Knockout / 2v2 Squads, or walk in solo for 1v1 Open Play.',
+      'Go solo for 1v1 (₹50 Open Play / ₹200 Tournament) or pair up for 2v2 (₹100 Open Play / ₹300 Tournament).',
     icon: Users,
     accent: '#00E676',
   },
   {
     step: '02',
     tag: 'DESK_LOCK_IN',
-    title: 'CHECK IN AT ARENA DESK',
+    title: 'WALK UP, PAY & REGISTER',
     description:
-      'Register your Squad Name & College IDs on-spot to lock an open bracket or match slot.',
+      'Pay at the Arena Desk on the spot to play friendly Open Play matches or enter the 16-slot Knockout Brackets.',
     icon: ClipboardCheck,
     accent: '#FFB300',
   },
   {
     step: '03',
     tag: 'WIFI_PAIRING',
-    title: 'SCAN, CONNECT & KICK OFF',
+    title: 'OPEN WEBPAGE & DRIVE',
     description:
-      'Scan the arena QR code on your phone to launch the instant Wi-Fi gamepad and take the pitch.',
+      'Open the control webpage on your smartphone or laptop, join arena Wi-Fi, and drive—zero app installation required.',
     icon: QrCode,
     accent: '#00E676',
   },
 ];
 
 const CHECKLIST_ITEMS = [
-  'Charged Smartphone (Chrome/Safari browser)',
-  'Pre-decided Squad Name',
-  'College ID Card',
-  'Report 10 mins before match call',
+  'Charged Smartphone or Laptop (Browser)',
+  'On-Spot Entry Fee Ready (from ₹50)',
+  'College ID Card & Team Name',
+  'Zero App Installation Required',
 ];
 
 export function WalkInProtocol() {

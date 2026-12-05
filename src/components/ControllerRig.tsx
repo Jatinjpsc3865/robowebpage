@@ -4,8 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bot,
+  Cpu,
   Flame,
   Gamepad2,
+  Globe,
   Wifi,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -175,18 +178,24 @@ export function ControllerRig() {
         >
           <div>
             <p className="font-mono-hud text-xs font-semibold uppercase tracking-[0.22em] text-[#00E676]">
-              [ HARDWARE LINK // BROWSER TELEMETRY RIG ]
+              [ HARDWARE LINK // ESP32/ESP8266 BROWSER CONTROL ]
             </p>
             <h2
               id="rig-heading"
               className="mt-1.5 font-display text-3xl sm:text-4xl lg:text-5xl font-bold italic uppercase tracking-tight text-[#F8FAFC]"
             >
-              INSTANT PHONE-TO-CHASSIS CONTROL
+              INSTANT BROWSER-TO-CHASSIS CONTROL
             </h2>
           </div>
-          <p className="font-mono-hud text-xs text-[#94A3B8] max-w-md">
-            PRESS &amp; HOLD THE GAMEPAD BUTTONS BELOW TO TEST LIVE 4WD PWM DIFFERENTIAL TELEMETRY.
-          </p>
+          <div className="flex flex-col items-start md:items-end gap-2">
+            <span className="font-mono-hud text-xs font-bold tracking-wider text-[#FFB300] border border-[#FFB300]/45 bg-[#111827] px-3.5 py-1.5 hud-chamfer-sm inline-flex items-center gap-2">
+              <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
+              6 IDENTICAL BOTS (4 ACTIVE + 2 BACKUPS)
+            </span>
+            <p className="font-mono-hud text-[11px] text-[#94A3B8]">
+              2 ACTIVE FOR 1V1 • 4 ACTIVE FOR 2V2 • ZERO APP INSTALL
+            </p>
+          </div>
         </motion.div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
@@ -210,12 +219,12 @@ export function ControllerRig() {
                 <div className="flex items-center justify-between border-b border-[#00E676]/20 pb-2.5 mb-3 font-mono-hud text-[10px] sm:text-xs">
                   <div className="flex items-center gap-2 text-[#00E676]">
                     <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>ARENA-WIFI-5G // 192.168.4.1</span>
+                    <span>ARENA-WIFI // ESP32-ESP8266</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[#94A3B8] hidden sm:inline">LATENCY: 8ms</span>
+                    <span className="text-[#94A3B8] hidden sm:inline">NO APP INSTALL</span>
                     <span className="bg-[#00E676]/15 border border-[#00E676]/40 px-2 py-0.5 text-[#00E676]">
-                      LINKED
+                      WEBPAGE LIVE
                     </span>
                   </div>
                 </div>
@@ -262,7 +271,7 @@ export function ControllerRig() {
                   <div className="col-span-4 flex flex-col items-center justify-center gap-3">
                     <div className="flex items-center gap-1.5 font-mono-hud text-[10px] text-[#94A3B8]">
                       <Gamepad2 className="h-3.5 w-3.5 text-[#00E676]" aria-hidden="true" />
-                      <span className="hidden xs:inline">BOT-04</span>
+                      <span className="hidden xs:inline">4WD-BOT</span>
                     </div>
 
                     <button
@@ -341,10 +350,10 @@ export function ControllerRig() {
               <div className="flex items-center justify-between border-b border-[#00E676]/25 pb-3">
                 <div>
                   <span className="font-mono-hud text-[10px] tracking-[0.2em] text-[#00E676] block">
-                    CHASSIS SCHEMATIC // TOP-DOWN
+                    CLEAR 4WD CHASSIS // TOP-DOWN
                   </span>
                   <h3 className="font-display text-xl font-bold italic uppercase text-[#F8FAFC]">
-                    4WD STRIKER BOT
+                    ORGANISER 4WD BOT
                   </h3>
                 </div>
                 <span
@@ -354,138 +363,245 @@ export function ControllerRig() {
                       : 'border-[#00E676]/40 bg-[#0B0F19] text-[#00E676]'
                   }`}
                 >
-                  {telemetry.turboActive ? 'BOOST ON' : '4WD READY'}
+                  {telemetry.turboActive ? 'BOOST ON' : '6-BOT FLEET'}
                 </span>
               </div>
 
               {/* Inline SVG Top-Down 4WD Robot Schematic */}
-              <div className="my-5 flex items-center justify-center">
+              <div className="my-4 flex items-center justify-center">
                 <svg
-                  viewBox="0 0 280 240"
-                  className="w-full max-w-[260px] h-auto"
+                  viewBox="0 0 300 265"
+                  className="w-full max-w-[285px] h-auto"
                   role="img"
-                  aria-label="Top-down 4WD robot wireframe schematic"
+                  aria-label="Top-down clear 4WD robot wireframe schematic with front U-shaped ball holder, 4 yellow TT gear motors, protective bumper, and ESP32/ESP8266 Wi-Fi board"
                 >
-                  {/* Chassis Frame */}
+                  {/* Outer Protective Bumper Shell */}
+                  <path
+                    d="M 76 62 L 64 78 L 64 202 L 82 222 L 218 222 L 236 202 L 236 78 L 224 62"
+                    fill="none"
+                    stroke="#94A3B8"
+                    strokeOpacity="0.65"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                  <text
+                    x="150"
+                    y="236"
+                    textAnchor="middle"
+                    fill="#94A3B8"
+                    fontSize="8"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    PROTECTIVE BUMPER
+                  </text>
+
+                  {/* Front U-Shaped Ball Holder (Dribbling / Shooting Cradle) */}
+                  <path
+                    d="M 102 18 L 102 58 L 198 58 L 198 18 L 184 18 L 184 46 L 116 46 L 116 18 Z"
+                    fill={telemetry.driveState !== 'IDLE_STANDBY' ? 'rgba(0,230,118,0.22)' : '#111827'}
+                    stroke={telemetry.turboActive ? '#FFB300' : '#00E676'}
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  {/* Ball Target Circle inside U-Holder */}
+                  <circle
+                    cx="150"
+                    cy="27"
+                    r="11"
+                    fill="rgba(255, 179, 0, 0.12)"
+                    stroke="#FFB300"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 2"
+                  />
+                  <text
+                    x="150"
+                    y="55"
+                    textAnchor="middle"
+                    fill="#00E676"
+                    fontSize="7"
+                    fontWeight="bold"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    U-SHAPED BALL HOLDER
+                  </text>
+
+                  {/* Clear 4WD Acrylic Chassis Frame */}
                   <polygon
-                    points="88,42 192,42 204,58 204,188 192,202 88,202 76,188 76,58"
-                    fill="#0B0F19"
+                    points="94,58 206,58 214,72 214,198 202,212 98,212 86,198 86,72"
+                    fill="rgba(148, 163, 184, 0.08)"
                     stroke={accentStroke}
                     strokeWidth="2"
                   />
 
-                  {/* Front Wedge / Kick Bumper */}
-                  <polygon
-                    points="74,42 206,42 192,24 88,24"
-                    fill={telemetry.driveState !== 'IDLE_STANDBY' ? 'rgba(0,230,118,0.18)' : '#111827'}
-                    stroke={telemetry.turboActive ? '#FFB300' : '#00E676'}
-                    strokeWidth="2"
+                  {/* 4 Yellow TT Gear Motors (Mounted Inside Wheels) */}
+                  {/* Front-Left TT Motor */}
+                  <rect
+                    x="66"
+                    y="82"
+                    width="34"
+                    height="18"
+                    rx="2"
+                    fill="#FACC15"
+                    fillOpacity="0.9"
+                    stroke="#FFB300"
+                    strokeWidth="1.2"
+                  />
+                  {/* Rear-Left TT Motor */}
+                  <rect
+                    x="66"
+                    y="166"
+                    width="34"
+                    height="18"
+                    rx="2"
+                    fill="#FACC15"
+                    fillOpacity="0.9"
+                    stroke="#FFB300"
+                    strokeWidth="1.2"
+                  />
+                  {/* Front-Right TT Motor */}
+                  <rect
+                    x="200"
+                    y="82"
+                    width="34"
+                    height="18"
+                    rx="2"
+                    fill="#FACC15"
+                    fillOpacity="0.9"
+                    stroke="#FFB300"
+                    strokeWidth="1.2"
+                  />
+                  {/* Rear-Right TT Motor */}
+                  <rect
+                    x="200"
+                    y="166"
+                    width="34"
+                    height="18"
+                    rx="2"
+                    fill="#FACC15"
+                    fillOpacity="0.9"
+                    stroke="#FFB300"
+                    strokeWidth="1.2"
                   />
                   <text
-                    x="140"
-                    y="36"
+                    x="150"
+                    y="75"
                     textAnchor="middle"
-                    fill="#F8FAFC"
-                    fontSize="8"
+                    fill="#FACC15"
+                    fontSize="7.5"
+                    fontWeight="bold"
                     fontFamily="JetBrains Mono, monospace"
                   >
-                    STRIKER WEDGE
+                    4 × YELLOW TT GEAR MOTORS
                   </text>
 
                   {/* 4WD Wheels - Left Channel A */}
                   <rect
-                    x="44"
-                    y="58"
+                    x="38"
+                    y="68"
                     width="24"
                     height="46"
                     rx="3"
-                    fill={leftActive ? 'rgba(0, 230, 118, 0.25)' : '#111827'}
+                    fill={leftActive ? 'rgba(0, 230, 118, 0.28)' : '#111827'}
                     stroke={leftActive ? accentStroke : '#475569'}
                     strokeWidth="2"
                   />
                   <rect
-                    x="44"
-                    y="142"
+                    x="38"
+                    y="152"
                     width="24"
                     height="46"
                     rx="3"
-                    fill={leftActive ? 'rgba(0, 230, 118, 0.25)' : '#111827'}
+                    fill={leftActive ? 'rgba(0, 230, 118, 0.28)' : '#111827'}
                     stroke={leftActive ? accentStroke : '#475569'}
                     strokeWidth="2"
                   />
 
                   {/* 4WD Wheels - Right Channel B */}
                   <rect
-                    x="212"
-                    y="58"
+                    x="238"
+                    y="68"
                     width="24"
                     height="46"
                     rx="3"
-                    fill={rightActive ? 'rgba(0, 230, 118, 0.25)' : '#111827'}
+                    fill={rightActive ? 'rgba(0, 230, 118, 0.28)' : '#111827'}
                     stroke={rightActive ? accentStroke : '#475569'}
                     strokeWidth="2"
                   />
                   <rect
-                    x="212"
-                    y="142"
+                    x="238"
+                    y="152"
                     width="24"
                     height="46"
                     rx="3"
-                    fill={rightActive ? 'rgba(0, 230, 118, 0.25)' : '#111827'}
+                    fill={rightActive ? 'rgba(0, 230, 118, 0.28)' : '#111827'}
                     stroke={rightActive ? accentStroke : '#475569'}
                     strokeWidth="2"
                   />
 
-                  {/* Axles */}
-                  <line x1="68" y1="81" x2="212" y2="81" stroke="#334155" strokeWidth="2" />
-                  <line x1="68" y1="165" x2="212" y2="165" stroke="#334155" strokeWidth="2" />
-
-                  {/* ESP32 / Motor Driver Core */}
+                  {/* ESP32 / ESP8266 Wi-Fi Control Board + Motor Driver */}
                   <rect
-                    x="104"
-                    y="92"
-                    width="72"
-                    height="62"
+                    x="108"
+                    y="102"
+                    width="84"
+                    height="66"
+                    rx="3"
                     fill="#111827"
                     stroke={accentStroke}
                     strokeWidth="1.5"
                     strokeDasharray="4 3"
                   />
+                  {/* Wi-Fi Antenna Trace */}
+                  <path
+                    d="M 142 112 Q 150 105 158 112"
+                    fill="none"
+                    stroke="#00E676"
+                    strokeWidth="1.5"
+                  />
                   <text
-                    x="140"
-                    y="118"
+                    x="150"
+                    y="128"
                     textAnchor="middle"
                     fill={accentStroke}
-                    fontSize="10"
+                    fontSize="9.5"
                     fontWeight="bold"
                     fontFamily="JetBrains Mono, monospace"
                   >
-                    MCU-4WD
+                    ESP32 / ESP8266
                   </text>
                   <text
-                    x="140"
-                    y="134"
+                    x="150"
+                    y="142"
                     textAnchor="middle"
-                    fill="#94A3B8"
-                    fontSize="8"
+                    fill="#F8FAFC"
+                    fontSize="7.5"
                     fontFamily="JetBrains Mono, monospace"
                   >
-                    ESP-NOW
+                    WI-FI CONTROL BOARD
+                  </text>
+                  <text
+                    x="150"
+                    y="156"
+                    textAnchor="middle"
+                    fill="#94A3B8"
+                    fontSize="7"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    + 4WD MOTOR DRIVER
                   </text>
 
                   {/* Rear Exhaust / Turbo Indicators */}
                   <rect
-                    x="102"
-                    y="202"
-                    width="22"
-                    height="8"
+                    x="110"
+                    y="212"
+                    width="24"
+                    height="7"
                     fill={telemetry.turboActive ? '#FFB300' : '#1E293B'}
                   />
                   <rect
-                    x="156"
-                    y="202"
-                    width="22"
-                    height="8"
+                    x="166"
+                    y="212"
+                    width="24"
+                    height="7"
                     fill={telemetry.turboActive ? '#FFB300' : '#1E293B'}
                   />
                 </svg>
@@ -539,6 +655,66 @@ export function ControllerRig() {
             </div>
           </motion.div>
         </div>
+
+        {/* 4-Step Control Flow & Fleet Specs Strip */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}
+          className="mt-8 hud-chamfer hud-brackets p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#00E676]/20 pb-3 mb-4">
+            <span className="font-mono-hud text-xs font-bold uppercase tracking-[0.18em] text-[#00E676]">
+              CONTROL FLOW // ZERO APP INSTALLATION REQUIRED
+            </span>
+            <span className="font-mono-hud text-[11px] text-[#94A3B8]">
+              CLEAR 4WD CHASSIS • 4 TT GEAR MOTORS • FRONT U-SHAPED BALL HOLDER
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="border border-white/10 bg-[#0B0F19] p-3.5 flex items-start gap-3">
+              <Globe className="h-4 w-4 text-[#00E676] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <div className="font-mono-hud text-[10px] text-[#00E676]">STEP 01</div>
+                <p className="mt-0.5 text-xs sm:text-sm text-[#F8FAFC]">
+                  Open control webpage on Smartphone/Laptop
+                </p>
+              </div>
+            </div>
+
+            <div className="border border-white/10 bg-[#0B0F19] p-3.5 flex items-start gap-3">
+              <Wifi className="h-4 w-4 text-[#00E676] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <div className="font-mono-hud text-[10px] text-[#00E676]">STEP 02</div>
+                <p className="mt-0.5 text-xs sm:text-sm text-[#F8FAFC]">
+                  Connect to dedicated arena Wi-Fi
+                </p>
+              </div>
+            </div>
+
+            <div className="border border-white/10 bg-[#0B0F19] p-3.5 flex items-start gap-3">
+              <Cpu className="h-4 w-4 text-[#FFB300] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <div className="font-mono-hud text-[10px] text-[#FFB300]">STEP 03</div>
+                <p className="mt-0.5 text-xs sm:text-sm text-[#F8FAFC]">
+                  Commands processed by ESP32/ESP8266
+                </p>
+              </div>
+            </div>
+
+            <div className="border border-white/10 bg-[#0B0F19] p-3.5 flex items-start gap-3">
+              <Bot className="h-4 w-4 text-[#00E676] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <div className="font-mono-hud text-[10px] text-[#00E676]">STEP 04</div>
+                <p className="mt-0.5 text-xs sm:text-sm text-[#F8FAFC]">
+                  Motor driver powers all 4 wheels
+                </p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

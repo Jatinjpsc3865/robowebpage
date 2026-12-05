@@ -1,12 +1,12 @@
 import { Radio } from 'lucide-react';
 
 const TICKER_ITEMS = [
-  'WALK-IN DESK REGISTRATION ONLY',
-  '16 KNOCKOUT SLOTS',
-  'NO BOT REQUIRED',
-  '4WD RC BOTS PROVIDED',
-  'BRING YOUR SMARTPHONE',
-  '1V1 & 2V2 ARENA',
+  'OPEN PLAY FROM ₹50',
+  '1V1 & 2V2 KNOCKOUT TOURNAMENTS',
+  '₹4,700+ PRIZE POOL',
+  'ON-SPOT DESK REGISTRATION',
+  '6 IDENTICAL 4WD BOTS PROVIDED',
+  'ZERO APP INSTALL • BROWSER CONTROL',
 ];
 
 export function BroadcastTicker() {
@@ -58,8 +58,8 @@ export function BroadcastTicker() {
 
         {/* Right Telemetry Chip (Desktop) */}
         <div className="hidden md:flex shrink-0 items-center gap-2 border-l border-[#00E676]/25 bg-[#111827] px-3 h-full font-mono-hud text-[11px] tracking-widest text-[#94A3B8]">
-          <span className="text-[#FFB300]">CH-04</span>
-          <span className="text-[#00E676]">2.4GHz LINK</span>
+          <span className="text-[#FFB300]">3-DAY EVENT</span>
+          <span className="text-[#00E676]">ESP32/8266 WIFI</span>
         </div>
       </div>
     </header>
