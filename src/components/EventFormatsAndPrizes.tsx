@@ -3,6 +3,7 @@ import { Award, Bot, Clock, Info, Medal, Swords, Trophy, Users, Zap } from 'luci
 import { AnimatePresence, motion } from 'framer-motion';
 import { GoalImpactHeader } from './GoalImpactHeader';
 import { HudTiltCard } from './HudTiltCard';
+import { TournamentBracket } from './TournamentBracket';
 
 type EventViewMode = 'all' | 'open-play' | 'tournaments';
 
@@ -22,7 +23,7 @@ export function EventFormatsAndPrizes() {
     <section
       id="event-formats"
       aria-labelledby="formats-heading"
-      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-14 sm:py-20"
+      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header + Mode Toggle */}
@@ -337,6 +338,9 @@ export function EventFormatsAndPrizes() {
             )}
           </motion.div>
         </AnimatePresence>
+
+        {/* Interactive Path-to-Trophy Knockout Bracket */}
+        <TournamentBracket />
       </div>
     </section>
   );

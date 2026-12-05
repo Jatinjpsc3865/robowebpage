@@ -45,7 +45,7 @@ export function WalkInProtocol() {
     <section
       id="walk-in-protocol"
       aria-labelledby="protocol-heading"
-      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-14 sm:py-20"
+      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}

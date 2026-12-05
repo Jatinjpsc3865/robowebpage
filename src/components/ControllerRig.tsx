@@ -10,6 +10,7 @@ import {
   Gamepad2,
   Globe,
   Keyboard,
+  RotateCcw,
   Wifi,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -103,14 +104,14 @@ function computeTelemetry(active: Record<ControlKey, boolean>): TelemetryOutput 
     return {
       leftPwm: 0,
       rightPwm: 0,
-      driveState: 'BOOST_ARMED',
+      driveState: 'BOOST_FLICK_ARMED',
       turboActive: true,
     };
   }
   return {
     leftPwm: 0,
     rightPwm: 0,
-    driveState: 'IDLE_STANDBY',
+    driveState: 'READY TO TEST DRIVE',
     turboActive: false,
   };
 }
@@ -145,6 +146,9 @@ function mapKeyboardToControl(key: string): ControlKey | null {
   }
 }
 
+const INITIAL_BOT = { x: 82, y: 120, angle: 0 };
+const INITIAL_BALL = { x: 172, y: 120, vx: 0, vy: 0 };
+
 export function ControllerRig() {
   const [activeControls, setActiveControls] = useState<Record<ControlKey, boolean>>({
     FWD: false,
@@ -155,31 +159,122 @@ export function ControllerRig() {
   });
   const [isSectionHovered, setIsSectionHovered] = useState(false);
   const [isSectionFocused, setIsSectionFocused] = useState(false);
+  const [goalFlash, setGoalFlash] = useState(false);
 
   const telemetry = useMemo(() => computeTelemetry(activeControls), [activeControls]);
 
-  const pwmRef = useRef({ left: 0, right: 0 });
+  const pwmRef = useRef({ left: 0, right: 0, turbo: false });
   pwmRef.current.left = telemetry.leftPwm;
   pwmRef.current.right = telemetry.rightPwm;
+  pwmRef.current.turbo = telemetry.turboActive;
 
-  // Refs for animated tire-tread stripes on FL, RL, FR, RR wheels
+  // Physics state refs for 60fps mini-pitch simulation (zero per-frame React re-renders)
+  const simRef = useRef({
+    botX: INITIAL_BOT.x,
+    botY: INITIAL_BOT.y,
+    botAngle: INITIAL_BOT.angle,
+    ballX: INITIAL_BALL.x,
+    ballY: INITIAL_BALL.y,
+    ballVx: INITIAL_BALL.vx,
+    ballVy: INITIAL_BALL.vy,
+    cradled: false,
+    flickCooldown: 0,
+    goalLocked: false,
+  });
+
+  const botGroupRef = useRef<SVGGElement | null>(null);
+  const ballGroupRef = useRef<SVGGElement | null>(null);
   const flTreadRef = useRef<SVGLineElement | null>(null);
   const rlTreadRef = useRef<SVGLineElement | null>(null);
   const frTreadRef = useRef<SVGLineElement | null>(null);
   const rrTreadRef = useRef<SVGLineElement | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+
+  const syncDomTransforms = () => {
+    const s = simRef.current;
+    if (botGroupRef.current) {
+      const deg = (s.botAngle * 180) / Math.PI;
+      botGroupRef.current.setAttribute(
+        'transform',
+        `translate(${s.botX.toFixed(2)}, ${s.botY.toFixed(2)}) rotate(${deg.toFixed(2)})`
+      );
+    }
+    if (ballGroupRef.current) {
+      ballGroupRef.current.setAttribute(
+        'transform',
+        `translate(${s.ballX.toFixed(2)}, ${s.ballY.toFixed(2)})`
+      );
+    }
+  };
+
+  const resetMiniPitch = () => {
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+    simRef.current = {
+      botX: INITIAL_BOT.x,
+      botY: INITIAL_BOT.y,
+      botAngle: INITIAL_BOT.angle,
+      ballX: INITIAL_BALL.x,
+      ballY: INITIAL_BALL.y,
+      ballVx: INITIAL_BALL.vx,
+      ballVy: INITIAL_BALL.vy,
+      cradled: false,
+      flickCooldown: 0,
+      goalLocked: false,
+    };
+    setGoalFlash(false);
+    syncDomTransforms();
+  };
+
+  const triggerMiniGoal = () => {
+    if (simRef.current.goalLocked) return;
+    simRef.current.goalLocked = true;
+    simRef.current.cradled = false;
+    setGoalFlash(true);
+
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+    }
+    resetTimerRef.current = window.setTimeout(() => {
+      resetMiniPitch();
+    }, 1500);
+  };
+
+  const flickBallToGoal = () => {
+    const s = simRef.current;
+    if (s.goalLocked) return;
+    const targetX = 304;
+    const targetY = 120;
+    const dx = targetX - s.ballX;
+    const dy = targetY - s.ballY;
+    const dist = Math.hypot(dx, dy) || 1;
+    s.cradled = false;
+    s.flickCooldown = 0.28;
+    s.ballVx = (dx / dist) * 390;
+    s.ballVy = (dy / dist) * 390;
+  };
 
   useEffect(() => {
+    syncDomTransforms();
     let rafId = 0;
     let lastTime = performance.now();
     let leftOffset = 0;
     let rightOffset = 0;
 
-    const animateTreads = (now: number) => {
+    const tick = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      const { left, right } = pwmRef.current;
-      // Pixels per second proportional to PWM (-255 to +255)
+      const { left, right, turbo } = pwmRef.current;
+      const s = simRef.current;
+
+      if (s.flickCooldown > 0) {
+        s.flickCooldown = Math.max(0, s.flickCooldown - dt);
+      }
+
+      // Animate wheel tread stripe offsets proportional to PWM
       const maxRate = 95;
       if (left !== 0) {
         leftOffset -= (left / 255) * maxRate * dt;
@@ -194,11 +289,95 @@ export function ControllerRig() {
         if (rrTreadRef.current) rrTreadRef.current.style.strokeDashoffset = val;
       }
 
-      rafId = requestAnimationFrame(animateTreads);
+      // Differential skid-steer physics inside 320x240 mini-pitch
+      if (!s.goalLocked) {
+        const linearSpeed = ((left + right) / 2 / 255) * 165;
+        const angularVel = ((left - right) / 2 / 255) * 4.2;
+
+        s.botAngle += angularVel * dt;
+        const fx = Math.cos(s.botAngle);
+        const fy = Math.sin(s.botAngle);
+
+        s.botX += fx * linearSpeed * dt;
+        s.botY += fy * linearSpeed * dt;
+
+        // Clamp bot inside pitch boundaries (10..294 x 12..228)
+        s.botX = Math.max(28, Math.min(272, s.botX));
+        s.botY = Math.max(28, Math.min(212, s.botY));
+
+        // U-holder front pocket coordinate
+        const pocketX = s.botX + fx * 22;
+        const pocketY = s.botY + fy * 22;
+        const dx = s.ballX - pocketX;
+        const dy = s.ballY - pocketY;
+        const distToPocket = Math.hypot(dx, dy);
+
+        // If BOOST pressed while cradling or near front U-holder, flick ball forward
+        if (turbo && s.flickCooldown <= 0 && (s.cradled || distToPocket < 26)) {
+          s.cradled = false;
+          s.flickCooldown = 0.25;
+          s.ballVx = fx * 365;
+          s.ballVy = fy * 365;
+        } else if (s.flickCooldown <= 0 && distToPocket < 15 && linearSpeed >= -10) {
+          // Cradle ball smoothly inside the front U-shaped holder while driving
+          s.cradled = true;
+          const lerp = Math.min(1, dt * 22);
+          s.ballX += (pocketX - s.ballX) * lerp;
+          s.ballY += (pocketY - s.ballY) * lerp;
+          s.ballVx = fx * Math.max(0, linearSpeed);
+          s.ballVy = fy * Math.max(0, linearSpeed);
+        } else {
+          s.cradled = false;
+          // Free ball physics with smooth pitch friction
+          s.ballX += s.ballVx * dt;
+          s.ballY += s.ballVy * dt;
+          const drag = Math.pow(0.955, dt * 60);
+          s.ballVx *= drag;
+          s.ballVy *= drag;
+          if (Math.hypot(s.ballVx, s.ballVy) < 2) {
+            s.ballVx = 0;
+            s.ballVy = 0;
+          }
+        }
+
+        // Mini-pitch wall bounces & Right-Edge Goal detection (y: 78..162)
+        const r = 8;
+        if (s.ballY - r < 14) {
+          s.ballY = 14 + r;
+          s.ballVy = Math.abs(s.ballVy) * 0.75;
+        } else if (s.ballY + r > 226) {
+          s.ballY = 226 - r;
+          s.ballVy = -Math.abs(s.ballVy) * 0.75;
+        }
+
+        if (s.ballX - r < 12) {
+          s.ballX = 12 + r;
+          s.ballVx = Math.abs(s.ballVx) * 0.75;
+        }
+
+        const inGoalMouth = s.ballY >= 78 && s.ballY <= 162;
+        if (!inGoalMouth && s.ballX + r > 294) {
+          s.ballX = 294 - r;
+          s.ballVx = -Math.abs(s.ballVx) * 0.75;
+        } else if (inGoalMouth && s.ballX >= 294) {
+          s.ballX = Math.min(304, s.ballX);
+          s.ballVx = 0;
+          s.ballVy = 0;
+          triggerMiniGoal();
+        }
+      }
+
+      syncDomTransforms();
+      rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(animateTreads);
-    return () => cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
   }, []);
 
   const setControl = (key: ControlKey, isPressed: boolean) => {
@@ -285,12 +464,12 @@ export function ControllerRig() {
           resetAllControls();
         }
       }}
-      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-14 sm:py-20 focus:outline-none"
+      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-20 sm:py-28 focus:outline-none"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <GoalImpactHeader
-          eyebrow="[ HARDWARE LINK // ESP32/ESP8266 BROWSER CONTROL ]"
+          eyebrow="[ HARDWARE LINK // ESP32/ESP8266 TEST DRIVE ]"
           title="INSTANT BROWSER-TO-CHASSIS CONTROL"
           headingId="rig-heading"
           rightSlot={
@@ -307,7 +486,7 @@ export function ControllerRig() {
         />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-          {/* Left: Tilted Landscape Smartphone Controller Preview */}
+          {/* Left: Smartphone Controller Preview (flat at rest, tilts dynamically toward pointer on hover) */}
           <motion.div
             initial={{ opacity: 0, x: -18 }}
             whileInView={{ opacity: 1, x: 0 }}
@@ -316,7 +495,6 @@ export function ControllerRig() {
             className="lg:col-span-7 flex flex-col items-center"
           >
             <div className="w-full max-w-[560px]">
-              {/* Landscape Phone Frame: flat at rest, dynamically tilts toward pointer on hover */}
               <HudTiltCard
                 as="div"
                 className="relative w-full border-2 border-[#00E676]/45 bg-[#090D16] p-3 sm:p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] hud-chamfer"
@@ -401,7 +579,7 @@ export function ControllerRig() {
                     </button>
 
                     <div className="w-full border border-white/10 bg-[#111827] px-2 py-1.5 text-center font-mono-hud text-[9px] sm:text-[10px] tracking-wider text-[#94A3B8] truncate">
-                      {telemetry.driveState}
+                      {goalFlash ? 'GOAL SCORED!' : telemetry.driveState}
                     </div>
                   </div>
 
@@ -464,7 +642,7 @@ export function ControllerRig() {
             </div>
           </motion.div>
 
-          {/* Right: Top-Down 4WD Robot Wireframe Schematic + Live Hardware Telemetry */}
+          {/* Right: Playable 320x240 Dark-Glass Test Pitch + Live PWM Telemetry */}
           <motion.div
             initial={{ opacity: 0, x: 18 }}
             whileInView={{ opacity: 1, x: 0 }}
@@ -476,419 +654,293 @@ export function ControllerRig() {
               <div className="flex items-center justify-between border-b border-[#00E676]/25 pb-3">
                 <div>
                   <span className="font-mono-hud text-[10px] tracking-[0.2em] text-[#00E676] block">
-                    CLEAR 4WD CHASSIS // LIVE DIGITAL TWIN
+                    TEST PITCH // U-HOLDER PHYSICS
                   </span>
                   <h3 className="font-display text-xl font-bold italic uppercase text-[#F8FAFC]">
-                    ORGANISER 4WD BOT
+                    MINI-ARENA DRIVE RIG
                   </h3>
                 </div>
-                <span
-                  className={`font-mono-hud text-[11px] px-2.5 py-1 border hud-chamfer-sm ${
-                    telemetry.turboActive
-                      ? 'border-[#FFB300] bg-[#FFB300]/15 text-[#FFB300]'
-                      : 'border-[#00E676]/40 bg-[#0B0F19] text-[#00E676]'
-                  }`}
+                <button
+                  type="button"
+                  onClick={resetMiniPitch}
+                  title="Reset Bot & Ball"
+                  className="font-mono-hud text-[10px] px-2.5 py-1 border border-[#00E676]/35 bg-[#0B0F19] text-[#94A3B8] hover:text-[#00E676] hover:border-[#00E676] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {telemetry.turboActive ? 'BOOST 100%' : '6-BOT FLEET'}
-                </span>
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  RESET
+                </button>
               </div>
 
-              {/* Inline SVG Top-Down 4WD Robot Schematic */}
-              <div className="my-4 flex items-center justify-center">
-                <svg
-                  viewBox="0 0 300 280"
-                  className="w-full max-w-[290px] h-auto"
-                  role="img"
-                  aria-label="Top-down clear 4WD robot wireframe schematic with front U-shaped ball holder, 4 animated TT wheels, ESP32/ESP8266 Wi-Fi module, L298N driver, and protective bumper"
-                >
-                  {/* Outer Protective Bumper Shell */}
-                  <path
-                    d="M 76 62 L 64 78 L 64 202 L 82 222 L 218 222 L 236 202 L 236 78 L 224 62"
-                    fill="none"
-                    stroke="#94A3B8"
-                    strokeOpacity="0.65"
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
-                  <text
-                    x="150"
-                    y="270"
-                    textAnchor="middle"
-                    fill="#94A3B8"
-                    fontSize="8"
-                    fontFamily="JetBrains Mono, monospace"
+              {/* 320px x 240px Top-Down Dark-Glass Test Pitch */}
+              <div className="my-4 flex flex-col items-center">
+                <div className="relative w-full max-w-[320px] aspect-[4/3] border border-[#00E676]/30 bg-[#070B14] overflow-hidden">
+                  {/* Clean Green Goal Flash Overlay */}
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#00E676]/20 transition-opacity duration-200 ${
+                      goalFlash ? 'opacity-100' : 'opacity-0'
+                    }`}
                   >
-                    PROTECTIVE BUMPER
-                  </text>
+                    <span className="font-display text-2xl font-bold italic uppercase tracking-widest text-[#00E676] bg-[#0B0F19]/90 border border-[#00E676] px-4 py-1.5">
+                      GOAL!
+                    </span>
+                  </div>
 
-                  {/* Front U-Shaped Ball Holder */}
-                  <path
-                    d="M 102 18 L 102 58 L 198 58 L 198 18 L 184 18 L 184 46 L 116 46 L 116 18 Z"
-                    fill={
-                      telemetry.driveState !== 'IDLE_STANDBY'
-                        ? 'rgba(0,230,118,0.22)'
-                        : '#111827'
-                    }
-                    stroke={accentStroke}
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                  <circle
-                    cx="150"
-                    cy="27"
-                    r="11"
-                    fill="rgba(255, 179, 0, 0.12)"
-                    stroke="#FFB300"
-                    strokeWidth="1.2"
-                    strokeDasharray="3 2"
-                  />
-                  <text
-                    x="150"
-                    y="55"
-                    textAnchor="middle"
-                    fill="#00E676"
-                    fontSize="7"
-                    fontWeight="bold"
-                    fontFamily="JetBrains Mono, monospace"
+                  <svg
+                    viewBox="0 0 320 240"
+                    className="h-full w-full block"
+                    role="img"
+                    aria-label="Top-down dark-glass 320 by 240 test pitch with drivable 4WD robot, U-shaped ball holder, match ball, and target goal"
                   >
-                    U-SHAPED BALL HOLDER
-                  </text>
+                    {/* Pitch Touchlines */}
+                    <rect
+                      x="12"
+                      y="14"
+                      width="282"
+                      height="212"
+                      fill="none"
+                      stroke="#00E676"
+                      strokeOpacity="0.22"
+                      strokeWidth="1"
+                    />
+                    <line
+                      x1="153"
+                      y1="14"
+                      x2="153"
+                      y2="226"
+                      stroke="#00E676"
+                      strokeOpacity="0.16"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx="153"
+                      cy="120"
+                      r="28"
+                      fill="none"
+                      stroke="#00E676"
+                      strokeOpacity="0.18"
+                      strokeWidth="1"
+                    />
+                    {/* Right Penalty Box */}
+                    <rect
+                      x="246"
+                      y="58"
+                      width="48"
+                      height="124"
+                      fill="none"
+                      stroke="#00E676"
+                      strokeOpacity="0.18"
+                      strokeWidth="1"
+                    />
 
-                  {/* Clear 4WD Acrylic Chassis Frame */}
-                  <polygon
-                    points="94,58 206,58 214,72 214,198 202,212 98,212 86,198 86,72"
-                    fill="rgba(148, 163, 184, 0.08)"
-                    stroke={accentStroke}
-                    strokeWidth="2"
-                  />
-
-                  {/* 4 Yellow TT Gear Motors */}
-                  <rect
-                    x="66"
-                    y="82"
-                    width="34"
-                    height="18"
-                    rx="2"
-                    fill="#FACC15"
-                    fillOpacity="0.9"
-                    stroke="#FFB300"
-                    strokeWidth="1.2"
-                  />
-                  <rect
-                    x="66"
-                    y="166"
-                    width="34"
-                    height="18"
-                    rx="2"
-                    fill="#FACC15"
-                    fillOpacity="0.9"
-                    stroke="#FFB300"
-                    strokeWidth="1.2"
-                  />
-                  <rect
-                    x="200"
-                    y="82"
-                    width="34"
-                    height="18"
-                    rx="2"
-                    fill="#FACC15"
-                    fillOpacity="0.9"
-                    stroke="#FFB300"
-                    strokeWidth="1.2"
-                  />
-                  <rect
-                    x="200"
-                    y="166"
-                    width="34"
-                    height="18"
-                    rx="2"
-                    fill="#FACC15"
-                    fillOpacity="0.9"
-                    stroke="#FFB300"
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="150"
-                    y="75"
-                    textAnchor="middle"
-                    fill="#FACC15"
-                    fontSize="7.5"
-                    fontWeight="bold"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    4 × YELLOW TT GEAR MOTORS
-                  </text>
-
-                  {/* 4 Independent TT Wheels with Live Animated Tread Stripes */}
-                  {/* FL Wheel */}
-                  <rect
-                    x="36"
-                    y="68"
-                    width="26"
-                    height="46"
-                    rx="3"
-                    fill={leftActive ? 'rgba(0, 230, 118, 0.22)' : '#111827'}
-                    stroke={leftActive ? accentStroke : '#475569'}
-                    strokeWidth="2"
-                  />
-                  <line
-                    ref={flTreadRef}
-                    x1="49"
-                    y1="72"
-                    x2="49"
-                    y2="110"
-                    stroke={leftActive ? accentStroke : '#64748B'}
-                    strokeWidth="14"
-                    strokeDasharray="4 5"
-                    strokeOpacity={leftActive ? 0.85 : 0.35}
-                  />
-                  <text
-                    x="26"
-                    y="94"
-                    textAnchor="end"
-                    fill="#94A3B8"
-                    fontSize="7"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    FL
-                  </text>
-
-                  {/* RL Wheel */}
-                  <rect
-                    x="36"
-                    y="152"
-                    width="26"
-                    height="46"
-                    rx="3"
-                    fill={leftActive ? 'rgba(0, 230, 118, 0.22)' : '#111827'}
-                    stroke={leftActive ? accentStroke : '#475569'}
-                    strokeWidth="2"
-                  />
-                  <line
-                    ref={rlTreadRef}
-                    x1="49"
-                    y1="156"
-                    x2="49"
-                    y2="194"
-                    stroke={leftActive ? accentStroke : '#64748B'}
-                    strokeWidth="14"
-                    strokeDasharray="4 5"
-                    strokeOpacity={leftActive ? 0.85 : 0.35}
-                  />
-                  <text
-                    x="26"
-                    y="178"
-                    textAnchor="end"
-                    fill="#94A3B8"
-                    fontSize="7"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    RL
-                  </text>
-
-                  {/* FR Wheel */}
-                  <rect
-                    x="238"
-                    y="68"
-                    width="26"
-                    height="46"
-                    rx="3"
-                    fill={rightActive ? 'rgba(0, 230, 118, 0.22)' : '#111827'}
-                    stroke={rightActive ? accentStroke : '#475569'}
-                    strokeWidth="2"
-                  />
-                  <line
-                    ref={frTreadRef}
-                    x1="251"
-                    y1="72"
-                    x2="251"
-                    y2="110"
-                    stroke={rightActive ? accentStroke : '#64748B'}
-                    strokeWidth="14"
-                    strokeDasharray="4 5"
-                    strokeOpacity={rightActive ? 0.85 : 0.35}
-                  />
-                  <text
-                    x="274"
-                    y="94"
-                    textAnchor="start"
-                    fill="#94A3B8"
-                    fontSize="7"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    FR
-                  </text>
-
-                  {/* RR Wheel */}
-                  <rect
-                    x="238"
-                    y="152"
-                    width="26"
-                    height="46"
-                    rx="3"
-                    fill={rightActive ? 'rgba(0, 230, 118, 0.22)' : '#111827'}
-                    stroke={rightActive ? accentStroke : '#475569'}
-                    strokeWidth="2"
-                  />
-                  <line
-                    ref={rrTreadRef}
-                    x1="251"
-                    y1="156"
-                    x2="251"
-                    y2="194"
-                    stroke={rightActive ? accentStroke : '#64748B'}
-                    strokeWidth="14"
-                    strokeDasharray="4 5"
-                    strokeOpacity={rightActive ? 0.85 : 0.35}
-                  />
-                  <text
-                    x="274"
-                    y="178"
-                    textAnchor="start"
-                    fill="#94A3B8"
-                    fontSize="7"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    RR
-                  </text>
-
-                  {/* ESP32 / ESP8266 Wi-Fi Module (Top Core) */}
-                  <rect
-                    x="108"
-                    y="92"
-                    width="84"
-                    height="44"
-                    rx="3"
-                    fill="#111827"
-                    stroke={accentStroke}
-                    strokeWidth="1.5"
-                    strokeDasharray="4 3"
-                  />
-                  {/* Pulsing ESP32 Wi-Fi Status LED */}
-                  <motion.circle
-                    cx="181"
-                    cy="102"
-                    r="3.2"
-                    fill={telemetry.turboActive ? '#FFB300' : '#00E676'}
-                    animate={{
-                      opacity: [1, 0.25, 1],
-                      scale: [1, 1.35, 1],
-                    }}
-                    transition={{
-                      duration: leftActive || rightActive ? 0.45 : 1.3,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
-                  />
-                  <path
-                    d="M 142 104 Q 150 97 158 104"
-                    fill="none"
-                    stroke="#00E676"
-                    strokeWidth="1.5"
-                  />
-                  <text
-                    x="150"
-                    y="118"
-                    textAnchor="middle"
-                    fill={accentStroke}
-                    fontSize="9"
-                    fontWeight="bold"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    ESP32 / ESP8266
-                  </text>
-                  <text
-                    x="150"
-                    y="130"
-                    textAnchor="middle"
-                    fill="#F8FAFC"
-                    fontSize="7"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    WI-FI MODULE
-                  </text>
-
-                  {/* L298N Dual H-Bridge Motor Driver (Lower Core) */}
-                  <rect
-                    x="112"
-                    y="144"
-                    width="76"
-                    height="36"
-                    rx="2"
-                    fill="#0F172A"
-                    stroke={leftActive || rightActive ? accentStroke : '#475569'}
-                    strokeWidth="1.4"
-                  />
-                  <text
-                    x="150"
-                    y="160"
-                    textAnchor="middle"
-                    fill="#FFB300"
-                    fontSize="8.5"
-                    fontWeight="bold"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    L298N DRIVER
-                  </text>
-                  <text
-                    x="150"
-                    y="172"
-                    textAnchor="middle"
-                    fill="#94A3B8"
-                    fontSize="6.8"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    CH-A / CH-B PWM
-                  </text>
-
-                  {/* Rear Exhaust Ports + Animated Amber Thruster Flames on BOOST */}
-                  <rect
-                    x="110"
-                    y="212"
-                    width="24"
-                    height="7"
-                    fill={telemetry.turboActive ? '#FFB300' : '#1E293B'}
-                  />
-                  <rect
-                    x="166"
-                    y="212"
-                    width="24"
-                    height="7"
-                    fill={telemetry.turboActive ? '#FFB300' : '#1E293B'}
-                  />
-                  {telemetry.turboActive && (
-                    <g>
-                      <motion.polygon
-                        points="112,219 132,219 122,254"
-                        fill="#FFB300"
-                        style={{ transformOrigin: '122px 219px' }}
-                        animate={{ scaleY: [0.75, 1.25, 0.85], opacity: [0.85, 1, 0.75] }}
-                        transition={{ duration: 0.22, repeat: Infinity, ease: 'easeInOut' }}
+                    {/* Glowing Target Goal on Right Edge (Tappable to shoot) */}
+                    <g
+                      onClick={flickBallToGoal}
+                      className="cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Target Goal - click or tap to flick ball into net"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          flickBallToGoal();
+                        }
+                      }}
+                    >
+                      <rect
+                        x="294"
+                        y="78"
+                        width="20"
+                        height="84"
+                        fill={goalFlash ? 'rgba(0, 230, 118, 0.4)' : 'rgba(0, 230, 118, 0.12)'}
+                        stroke="#00E676"
+                        strokeWidth="1.5"
                       />
-                      <motion.polygon
-                        points="117,219 127,219 122,240"
-                        fill="#FFFBEB"
-                        style={{ transformOrigin: '122px 219px' }}
-                        animate={{ scaleY: [0.8, 1.2, 0.8], opacity: [0.9, 1, 0.85] }}
-                        transition={{ duration: 0.18, repeat: Infinity, ease: 'easeInOut' }}
-                      />
-                      <motion.polygon
-                        points="168,219 188,219 178,254"
-                        fill="#FFB300"
-                        style={{ transformOrigin: '178px 219px' }}
-                        animate={{ scaleY: [0.85, 1.25, 0.75], opacity: [0.75, 1, 0.85] }}
-                        transition={{ duration: 0.22, repeat: Infinity, ease: 'easeInOut' }}
-                      />
-                      <motion.polygon
-                        points="173,219 183,219 178,240"
-                        fill="#FFFBEB"
-                        style={{ transformOrigin: '178px 219px' }}
-                        animate={{ scaleY: [0.8, 1.2, 0.8], opacity: [0.85, 1, 0.9] }}
-                        transition={{ duration: 0.18, repeat: Infinity, ease: 'easeInOut' }}
+                      <text
+                        x="304"
+                        y="120"
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        transform="rotate(90 304 120)"
+                        fill="#00E676"
+                        fontSize="7"
+                        fontWeight="bold"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        GOAL
+                      </text>
+                    </g>
+
+                    {/* Match Ball */}
+                    <g ref={ballGroupRef} transform={`translate(${INITIAL_BALL.x}, ${INITIAL_BALL.y})`}>
+                      <circle cx="0" cy="0" r="13" fill="rgba(0, 230, 118, 0.22)" />
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="7"
+                        fill="#FFFFFF"
+                        stroke="#00E676"
+                        strokeWidth="1.5"
                       />
                     </g>
-                  )}
-                </svg>
+
+                    {/* Drivable Top-Down 4WD Bot (Local frame: +x is forward) */}
+                    <g
+                      ref={botGroupRef}
+                      transform={`translate(${INITIAL_BOT.x}, ${INITIAL_BOT.y}) rotate(0)`}
+                    >
+                      {/* Rear Amber Thruster Flames on BOOST */}
+                      {telemetry.turboActive && (
+                        <g>
+                          <motion.polygon
+                            points="-18,-8 -18,-2 -34,-5"
+                            fill="#FFB300"
+                            style={{ transformOrigin: '-18px -5px' }}
+                            animate={{ scaleX: [0.7, 1.3, 0.8], opacity: [0.85, 1, 0.75] }}
+                            transition={{ duration: 0.2, repeat: Infinity }}
+                          />
+                          <motion.polygon
+                            points="-18,2 -18,8 -34,5"
+                            fill="#FFB300"
+                            style={{ transformOrigin: '-18px 5px' }}
+                            animate={{ scaleX: [0.8, 1.3, 0.7], opacity: [0.75, 1, 0.85] }}
+                            transition={{ duration: 0.2, repeat: Infinity }}
+                          />
+                        </g>
+                      )}
+
+                      {/* 4 Independent TT Wheels with Animated Treads */}
+                      {/* FL Wheel */}
+                      <rect
+                        x="5"
+                        y="-16"
+                        width="12"
+                        height="5.5"
+                        rx="1.5"
+                        fill="#111827"
+                        stroke={leftActive ? accentStroke : '#475569'}
+                        strokeWidth="1.2"
+                      />
+                      <line
+                        ref={flTreadRef}
+                        x1="6"
+                        y1="-13.25"
+                        x2="16"
+                        y2="-13.25"
+                        stroke={leftActive ? accentStroke : '#64748B'}
+                        strokeWidth="3.5"
+                        strokeDasharray="2 3"
+                      />
+                      {/* RL Wheel */}
+                      <rect
+                        x="-14"
+                        y="-16"
+                        width="12"
+                        height="5.5"
+                        rx="1.5"
+                        fill="#111827"
+                        stroke={leftActive ? accentStroke : '#475569'}
+                        strokeWidth="1.2"
+                      />
+                      <line
+                        ref={rlTreadRef}
+                        x1="-13"
+                        y1="-13.25"
+                        x2="-3"
+                        y2="-13.25"
+                        stroke={leftActive ? accentStroke : '#64748B'}
+                        strokeWidth="3.5"
+                        strokeDasharray="2 3"
+                      />
+                      {/* FR Wheel */}
+                      <rect
+                        x="5"
+                        y="10.5"
+                        width="12"
+                        height="5.5"
+                        rx="1.5"
+                        fill="#111827"
+                        stroke={rightActive ? accentStroke : '#475569'}
+                        strokeWidth="1.2"
+                      />
+                      <line
+                        ref={frTreadRef}
+                        x1="6"
+                        y1="13.25"
+                        x2="16"
+                        y2="13.25"
+                        stroke={rightActive ? accentStroke : '#64748B'}
+                        strokeWidth="3.5"
+                        strokeDasharray="2 3"
+                      />
+                      {/* RR Wheel */}
+                      <rect
+                        x="-14"
+                        y="10.5"
+                        width="12"
+                        height="5.5"
+                        rx="1.5"
+                        fill="#111827"
+                        stroke={rightActive ? accentStroke : '#475569'}
+                        strokeWidth="1.2"
+                      />
+                      <line
+                        ref={rrTreadRef}
+                        x1="-13"
+                        y1="13.25"
+                        x2="-3"
+                        y2="13.25"
+                        stroke={rightActive ? accentStroke : '#64748B'}
+                        strokeWidth="3.5"
+                        strokeDasharray="2 3"
+                      />
+
+                      {/* Clear 4WD Chassis Body */}
+                      <rect
+                        x="-17"
+                        y="-11"
+                        width="34"
+                        height="22"
+                        rx="3"
+                        fill="rgba(17, 24, 39, 0.92)"
+                        stroke={accentStroke}
+                        strokeWidth="1.5"
+                      />
+
+                      {/* ESP32 + L298N Core Indicator + Pulsing LED */}
+                      <rect
+                        x="-10"
+                        y="-6"
+                        width="16"
+                        height="12"
+                        rx="1.5"
+                        fill="#0B0F19"
+                        stroke="#00E676"
+                        strokeOpacity="0.6"
+                        strokeWidth="1"
+                      />
+                      <circle
+                        cx="-2"
+                        cy="0"
+                        r="2.2"
+                        fill={telemetry.turboActive ? '#FFB300' : '#00E676'}
+                      />
+
+                      {/* Front U-Shaped Ball Holder (+x nose) */}
+                      <path
+                        d="M 17 -10 L 27 -10 M 17 10 L 27 10 M 17 -10 L 17 10"
+                        fill="none"
+                        stroke="#FFB300"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                      />
+                    </g>
+                  </svg>
+                </div>
+
+                <p className="mt-2 font-mono-hud text-[10px] text-[#94A3B8] text-center">
+                  DRIVE INTO BALL TO CRADLE IN U-HOLDER • PRESS BOOST (OR TAP GOAL) TO SHOOT
+                </p>
               </div>
 
               {/* Live Dual PWM Telemetry Bars & Readouts */}
@@ -913,9 +965,9 @@ export function ControllerRig() {
                         : 'text-[#F8FAFC]'
                     }`}
                   >
-                    {formatPwm(telemetry.leftPwm)} <span className="text-xs text-[#94A3B8]">/ 255</span>
+                    {formatPwm(telemetry.leftPwm)}{' '}
+                    <span className="text-xs text-[#94A3B8]">/ 255</span>
                   </div>
-                  {/* GPU-composited PWM Telemetry Bar */}
                   <div className="mt-2 h-1.5 w-full overflow-hidden bg-[#1E293B]">
                     <motion.div
                       className={`h-full w-full ${getBarColor(telemetry.leftPwm)}`}
@@ -950,7 +1002,6 @@ export function ControllerRig() {
                     {formatPwm(telemetry.rightPwm)}{' '}
                     <span className="text-xs text-[#94A3B8]">/ 255</span>
                   </div>
-                  {/* GPU-composited PWM Telemetry Bar */}
                   <div className="mt-2 h-1.5 w-full overflow-hidden bg-[#1E293B]">
                     <motion.div
                       className={`h-full w-full ${getBarColor(telemetry.rightPwm)}`}
@@ -964,18 +1015,28 @@ export function ControllerRig() {
 
                 <div className="sm:col-span-2 border border-[#FFB300]/30 bg-[#0B0F19] px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <span className="font-mono-hud text-[10px] tracking-[0.16em] text-[#94A3B8]">
-                    DRIVE STATE
+                    TELEMETRY
                   </span>
                   <span
-                    className={`font-mono-hud text-xs sm:text-sm font-bold tracking-wider ${
-                      telemetry.turboActive
-                        ? 'text-[#FFB300]'
-                        : telemetry.driveState !== 'IDLE_STANDBY'
-                          ? 'text-[#00E676]'
-                          : 'text-[#F8FAFC]'
+                    className={`inline-flex items-center gap-2 font-mono-hud text-xs font-bold tracking-wider ${
+                      goalFlash
+                        ? 'text-[#00E676]'
+                        : telemetry.turboActive
+                          ? 'text-[#FFB300]'
+                          : telemetry.driveState !== 'READY TO TEST DRIVE'
+                            ? 'text-[#00E676]'
+                            : 'text-[#94A3B8]'
                     }`}
                   >
-                    {telemetry.driveState}
+                    {!goalFlash && telemetry.driveState === 'READY TO TEST DRIVE' && (
+                      <motion.span
+                        aria-hidden="true"
+                        animate={{ opacity: [0.35, 1, 0.35] }}
+                        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                        className="h-2 w-2 rounded-full bg-[#00E676]"
+                      />
+                    )}
+                    {goalFlash ? 'GOAL SCORED • RESETTING...' : telemetry.driveState}
                   </span>
                 </div>
               </div>
@@ -983,13 +1044,13 @@ export function ControllerRig() {
           </motion.div>
         </div>
 
-        {/* 4-Step Control Flow & Fleet Specs Strip */}
+        {/* 4-Step Control Flow Strip */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}
-          className="mt-8"
+          className="mt-10"
         >
           <HudTiltCard as="div" className="hud-chamfer hud-brackets p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#00E676]/20 pb-3 mb-4">

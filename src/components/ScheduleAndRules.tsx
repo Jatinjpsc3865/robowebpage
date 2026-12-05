@@ -181,7 +181,7 @@ export function ScheduleAndRules() {
     <section
       id="schedule-and-rules"
       aria-labelledby="schedule-heading"
-      className="relative w-full bg-[#0B0F19] py-14 sm:py-20"
+      className="relative w-full bg-[#0B0F19] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
