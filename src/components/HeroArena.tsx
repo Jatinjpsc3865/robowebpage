@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { CalendarPlus, Coins, Share2, ShieldAlert, Trophy, Users, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { HeroPitchCanvas } from './HeroPitchCanvas';
 
 function buildWhatsAppShareUrl(): string {
   const message =
@@ -82,110 +84,27 @@ const TELEMETRY_PILLS = [
 ];
 
 export function HeroArena() {
+  const heroSectionRef = useRef<HTMLElement | null>(null);
+
   return (
     <section
+      ref={heroSectionRef}
       aria-labelledby="hero-title"
-      className="relative min-h-[calc(100svh-2.5rem)] w-full overflow-hidden border-b border-[#00E676]/25 bg-[#0B0F19] pitch-grid-bg flex flex-col justify-between"
+      className="relative min-h-[calc(100svh-2.5rem)] w-full overflow-hidden border-b border-[#00E676]/25 bg-[#0B0F19] flex flex-col justify-between"
     >
-      {/* Dedicated Canvas Injection Layer for Future Interactive Pitch Simulation */}
+      {/* Dedicated Canvas Injection Layer for Interactive Pitch Simulation */}
       <div
         id="hero-canvas-layer"
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-      />
-
-      {/* Tactical SVG Soccer Pitch Markings Overlay */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden opacity-35"
       >
-        <svg
-          viewBox="0 0 1200 700"
-          fill="none"
-          className="h-full w-full max-w-[1400px] object-cover"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          {/* Outer Touchline */}
-          <rect
-            x="40"
-            y="40"
-            width="1120"
-            height="620"
-            stroke="#00E676"
-            strokeWidth="1.5"
-            strokeOpacity="0.45"
-          />
-          {/* Halfway Line */}
-          <line
-            x1="600"
-            y1="40"
-            x2="600"
-            y2="660"
-            stroke="#00E676"
-            strokeWidth="1.5"
-            strokeOpacity="0.4"
-          />
-          {/* Center Circle */}
-          <circle
-            cx="600"
-            cy="350"
-            r="110"
-            stroke="#00E676"
-            strokeWidth="1.5"
-            strokeOpacity="0.45"
-            strokeDasharray="8 6"
-          />
-          <circle cx="600" cy="350" r="6" fill="#00E676" fillOpacity="0.65" />
-          {/* Left Penalty & Goal Boxes */}
-          <rect
-            x="40"
-            y="180"
-            width="150"
-            height="340"
-            stroke="#00E676"
-            strokeWidth="1.5"
-            strokeOpacity="0.35"
-          />
-          <rect
-            x="40"
-            y="260"
-            width="55"
-            height="180"
-            stroke="#FFB300"
-            strokeWidth="1.5"
-            strokeOpacity="0.45"
-          />
-          {/* Right Penalty & Goal Boxes */}
-          <rect
-            x="1010"
-            y="180"
-            width="150"
-            height="340"
-            stroke="#00E676"
-            strokeWidth="1.5"
-            strokeOpacity="0.35"
-          />
-          <rect
-            x="1105"
-            y="260"
-            width="55"
-            height="180"
-            stroke="#FFB300"
-            strokeWidth="1.5"
-            strokeOpacity="0.45"
-          />
-          {/* Corner Arcs */}
-          <path d="M40 65 A25 25 0 0 0 65 40" stroke="#00E676" strokeOpacity="0.4" />
-          <path d="M1135 40 A25 25 0 0 0 1160 65" stroke="#00E676" strokeOpacity="0.4" />
-          <path d="M40 635 A25 25 0 0 1 65 660" stroke="#00E676" strokeOpacity="0.4" />
-          <path d="M1135 660 A25 25 0 0 1 1160 635" stroke="#00E676" strokeOpacity="0.4" />
-        </svg>
+        <HeroPitchCanvas containerRef={heroSectionRef} />
       </div>
 
-      {/* Radial Stadium Spotlight & Vignette */}
+      {/* Subtle Dark Radial Vignette behind Hero Headline for High Text Contrast */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[2] bg-[radial-gradient(ellipse_at_center,rgba(0,230,118,0.12)_0%,rgba(11,15,25,0.72)_58%,rgba(11,15,25,0.96)_100%)]"
+        className="pointer-events-none absolute inset-0 z-[2] bg-[radial-gradient(ellipse_at_center,rgba(11,15,25,0.55)_0%,rgba(11,15,25,0.42)_48%,rgba(11,15,25,0.78)_100%)]"
       />
 
       {/* Top HUD Metadata Row */}
