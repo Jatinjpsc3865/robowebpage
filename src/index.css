@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@theme {
+  --color-arena-bg: #0B0F19;
+  --color-arena-surface: #111827;
+  --color-neon-turf: #00E676;
+  --color-champ-amber: #FFB300;
+  --color-arena-red: #FF1744;
+  --color-text-primary: #F8FAFC;
+  --color-text-muted: #94A3B8;
+
+  --font-display: 'Chakra Petch', sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #0B0F19;
+    color: #F8FAFC;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-hud {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Chamfered HUD Frames with corner bracket ticks & tactical grid */
+.hud-chamfer {
+  position: relative;
+  background-color: #111827;
+  border: 1px solid rgba(0, 230, 118, 0.28);
+  clip-path: polygon(
+    0 14px,
+    14px 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%
+  );
+}
+
+.hud-chamfer-sm {
+  position: relative;
+  clip-path: polygon(
+    0 8px,
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%
+  );
+}
+
+/* Subtle corner bracket ticks for HUD modules */
+.hud-brackets {
+  background-image:
+    linear-gradient(to right, rgba(0, 230, 118, 0.75) 12px, transparent 12px),
+    linear-gradient(to bottom, rgba(0, 230, 118, 0.75) 12px, transparent 12px),
+    linear-gradient(to left, rgba(0, 230, 118, 0.75) 12px, transparent 12px),
+    linear-gradient(to top, rgba(0, 230, 118, 0.75) 12px, transparent 12px);
+  background-position:
+    top left,
+    top left,
+    bottom right,
+    bottom right;
+  background-size: 16px 2px, 2px 16px, 16px 2px, 2px 16px;
+  background-repeat: no-repeat;
+}
+
+/* Tactical Pitch Grid Overlay */
+.pitch-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(0, 230, 118, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 230, 118, 0.055) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.pitch-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(248, 250, 252, 0.015) 0px,
+    rgba(248, 250, 252, 0.015) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Broadcast Ticker CSS Animation (GPU-composited transform only) */
+@keyframes ticker-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: ticker-marquee 26s linear infinite;
+  will-change: transform;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+@keyframes pulse-live {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+}
+
+.animate-pulse-live {
+  animation: pulse-live 1.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
