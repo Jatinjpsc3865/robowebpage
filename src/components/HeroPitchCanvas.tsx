@@ -273,37 +273,54 @@ function drawMagneticBoostPad(
   y: number,
   alpha: number,
   rotation: number,
-  pulsePhase: number
+  pulsePhase: number,
+  flash: number
 ): void {
-  if (alpha <= 0.01) return;
+  if (alpha <= 0.01 && flash <= 0.01) return;
 
-  const radius = 56;
+  const effectiveAlpha = Math.max(alpha, flash);
+  const radius = 60;
   const pulse = 1 + Math.sin(pulsePhase * 4) * 0.07;
 
   ctx.save();
   ctx.translate(x, y);
 
-  // Subtle magnetic field aura (110px pull boundary)
-  const fieldGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 110);
-  fieldGrad.addColorStop(0, `rgba(34, 211, 238, ${(0.18 * alpha).toFixed(3)})`);
-  fieldGrad.addColorStop(0.55, `rgba(0, 230, 118, ${(0.08 * alpha).toFixed(3)})`);
+  // Outer Gravity Well aura (135px pull boundary)
+  const fieldGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 135);
+  fieldGrad.addColorStop(0, `rgba(34, 211, 238, ${(0.22 * effectiveAlpha).toFixed(3)})`);
+  fieldGrad.addColorStop(0.5, `rgba(0, 230, 118, ${(0.09 * effectiveAlpha).toFixed(3)})`);
   fieldGrad.addColorStop(1, 'rgba(0, 230, 118, 0)');
   ctx.fillStyle = fieldGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, 110, 0, Math.PI * 2);
+  ctx.arc(0, 0, 135, 0, Math.PI * 2);
   ctx.fill();
 
-  // Pulsing outer cyan/green ring (56px core)
-  ctx.strokeStyle = `rgba(34, 211, 238, ${(0.55 * alpha).toFixed(3)})`;
-  ctx.lineWidth = 1.6;
+  // Core Flash (white-to-green radial burst on deflection)
+  if (flash > 0.01) {
+    const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius);
+    coreGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.9 * flash).toFixed(3)})`);
+    coreGrad.addColorStop(0.45, `rgba(0, 230, 118, ${(0.65 * flash).toFixed(3)})`);
+    coreGrad.addColorStop(1, 'rgba(0, 230, 118, 0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Pulsing outer cyan/green ring (60px core)
+  ctx.strokeStyle =
+    flash > 0.35
+      ? `rgba(255, 255, 255, ${(0.85 * effectiveAlpha).toFixed(3)})`
+      : `rgba(34, 211, 238, ${(0.58 * effectiveAlpha).toFixed(3)})`;
+  ctx.lineWidth = 1.8 + flash * 1.6;
   ctx.beginPath();
   ctx.arc(0, 0, radius * pulse, 0, Math.PI * 2);
   ctx.stroke();
 
   // Rotating hexagonal tactical boost reticle
   ctx.rotate(rotation);
-  ctx.strokeStyle = `rgba(0, 230, 118, ${(0.85 * alpha).toFixed(3)})`;
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = `rgba(0, 230, 118, ${(0.88 * effectiveAlpha).toFixed(3)})`;
+  ctx.lineWidth = 1.9;
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
@@ -316,7 +333,7 @@ function drawMagneticBoostPad(
   ctx.stroke();
 
   // Inner crosshair ticks
-  ctx.strokeStyle = `rgba(34, 211, 238, ${(0.8 * alpha).toFixed(3)})`;
+  ctx.strokeStyle = `rgba(34, 211, 238, ${(0.82 * effectiveAlpha).toFixed(3)})`;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(-12, 0);
@@ -402,10 +419,14 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
     const pointer = {
       x: bounds.width * 0.5,
       y: bounds.height * 0.5,
+      vx: 0,
+      vy: 0,
+      isDragging: false,
       active: false,
       lastSeenMs: -10000,
       alpha: 0,
       rotation: 0,
+      flash: 0,
       deflectCooldown: 0,
     };
 
@@ -467,22 +488,43 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       const nx = dx / dist;
       const ny = dy / dist;
 
-      const currentSpeed = Math.hypot(ball.vx, ball.vy);
-      const launchSpeed = Math.min(920, Math.max(currentSpeed, 280) * 1.45);
-      ball.vx = nx * launchSpeed;
-      ball.vy = ny * launchSpeed;
-      pointer.deflectCooldown = 0.25;
+      // Combine outward normal with pointer velocity vector
+      const pSpeed = Math.hypot(pointer.vx, pointer.vy);
+      const pvScale = Math.min(1.0, pSpeed / 650);
+      const combX = nx + (pSpeed > 15 ? (pointer.vx / pSpeed) * 0.55 * pvScale : 0);
+      const combY = ny + (pSpeed > 15 ? (pointer.vy / pSpeed) * 0.55 * pvScale : 0);
+      const combLen = Math.hypot(combX, combY) || 1;
 
-      spawnSparks(ball.x, ball.y, 20, '#22D3EE', 160, 480, true);
-      spawnShockwave(originX, originY, 130, '#22D3EE');
+      const currentSpeed = Math.hypot(ball.vx, ball.vy);
+      const launchSpeed = Math.min(960, Math.max(currentSpeed, 290) * 1.5);
+      ball.vx = (combX / combLen) * launchSpeed;
+      ball.vy = (combY / combLen) * launchSpeed;
+      pointer.deflectCooldown = 0.22;
+      pointer.flash = 1.0;
+
+      spawnSparks(ball.x, ball.y, 24, '#22D3EE', 210, 560, true);
+      spawnShockwave(originX, originY, 145, '#22D3EE');
     };
 
     const updatePointerCoords = (clientX: number, clientY: number) => {
       const r = container.getBoundingClientRect();
-      pointer.x = clientX - r.left;
-      pointer.y = clientY - r.top;
+      const nextX = clientX - r.left;
+      const nextY = clientY - r.top;
+      const now = performance.now();
+      const dtMove = Math.max(0.008, (now - pointer.lastSeenMs) / 1000);
+      if (pointer.active && dtMove < 0.25) {
+        const instVx = (nextX - pointer.x) / dtMove;
+        const instVy = (nextY - pointer.y) / dtMove;
+        pointer.vx = pointer.vx * 0.45 + Math.max(-1400, Math.min(1400, instVx)) * 0.55;
+        pointer.vy = pointer.vy * 0.45 + Math.max(-1400, Math.min(1400, instVy)) * 0.55;
+      } else {
+        pointer.vx = 0;
+        pointer.vy = 0;
+      }
+      pointer.x = nextX;
+      pointer.y = nextY;
       pointer.active = true;
-      pointer.lastSeenMs = performance.now();
+      pointer.lastSeenMs = now;
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -490,11 +532,13 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      pointer.isDragging = true;
       updatePointerCoords(e.clientX, e.clientY);
       const target = e.target as HTMLElement | null;
       if (target?.closest('a, button')) return;
 
-      spawnShockwave(pointer.x, pointer.y, 115, '#00E676');
+      pointer.flash = 0.85;
+      spawnShockwave(pointer.x, pointer.y, 125, '#00E676');
       const dist = Math.hypot(ball.x - pointer.x, ball.y - pointer.y);
       if (ball.respawnTimer <= 0 && dist <= 135) {
         applyBoostDeflection(pointer.x, pointer.y);
@@ -502,15 +546,20 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
     };
 
     const onPointerUp = () => {
+      pointer.isDragging = false;
       pointer.lastSeenMs = performance.now();
     };
 
     const onPointerLeave = () => {
+      pointer.isDragging = false;
       pointer.active = false;
+      pointer.vx = 0;
+      pointer.vy = 0;
     };
 
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0) {
+        pointer.isDragging = true;
         updatePointerCoords(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
@@ -619,12 +668,22 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       if (pointer.deflectCooldown > 0) {
         pointer.deflectCooldown = Math.max(0, pointer.deflectCooldown - dt);
       }
+      if (pointer.flash > 0) {
+        pointer.flash = Math.max(0, pointer.flash - dt * 3.6);
+      }
+
+      // Decay pointer velocity when stationary
+      const pvDecay = Math.exp(-8 * dt);
+      pointer.vx *= pvDecay;
+      pointer.vy *= pvDecay;
 
       // Pointer idle fade-out (>2 seconds idle/off-screen)
       const idleSec = (now - pointer.lastSeenMs) / 1000;
       const targetAlpha = pointer.active && idleSec <= 2.0 ? 1 : 0;
       pointer.alpha += (targetAlpha - pointer.alpha) * Math.min(1, dt * 6);
-      pointer.rotation += dt * 1.4;
+      pointer.rotation += dt * (1.4 + pointer.flash * 4.5);
+
+      let tetherActive = false;
 
       // Update ball physics
       if (ball.respawnTimer > 0) {
@@ -635,16 +694,20 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       } else {
         ball.scale = 1;
 
-        // Interactive Cursor / Touch Magnetic Boost Pad physics
+        // Two-Stage Magnetic Pull + Explosive Deflection
         if (pointer.alpha > 0.08) {
           const dx = pointer.x - ball.x;
           const dy = pointer.y - ball.y;
           const dist = Math.hypot(dx, dy);
+          const pointerSweepSpeed = Math.hypot(pointer.vx, pointer.vy);
+          const sweepTriggered =
+            (pointer.isDragging || pointerSweepSpeed > 420) && dist <= 88;
 
-          if (dist <= 56 && pointer.deflectCooldown <= 0) {
+          if ((dist <= 60 || sweepTriggered) && pointer.deflectCooldown <= 0) {
             applyBoostDeflection(pointer.x, pointer.y);
-          } else if (dist < 110 && dist > 1) {
-            const pullStrength = (1 - dist / 110) * 520;
+          } else if (dist < 135 && dist > 1) {
+            tetherActive = true;
+            const pullStrength = (1 - dist / 135) * 580;
             ball.vx += (dx / dist) * pullStrength * dt;
             ball.vy += (dy / dist) * pullStrength * dt;
           }
@@ -839,8 +902,30 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
         pointer.y,
         pointer.alpha,
         pointer.rotation,
-        totalTime
+        totalTime,
+        pointer.flash
       );
+
+      // Draw faint cyan tether arcs inside Outer Gravity Well (dist < 135px)
+      if (tetherActive && pointer.alpha > 0.08) {
+        const mx = (pointer.x + ball.x) * 0.5;
+        const my = (pointer.y + ball.y) * 0.5;
+        const dx = ball.x - pointer.x;
+        const dy = ball.y - pointer.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const bend = Math.sin(totalTime * 10) * 14 + 14;
+
+        ctx.strokeStyle = `rgba(34, 211, 238, ${(0.38 * pointer.alpha).toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pointer.x, pointer.y);
+        ctx.quadraticCurveTo(mx + nx * bend, my + ny * bend, ball.x, ball.y);
+        ctx.moveTo(pointer.x, pointer.y);
+        ctx.quadraticCurveTo(mx - nx * bend, my - ny * bend, ball.x, ball.y);
+        ctx.stroke();
+      }
 
       // Draw bots & motion ribbon tire trails
       drawBot(ctx, bots[0]);
@@ -858,14 +943,17 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       }
       ctx.globalAlpha = 1;
 
-      // Draw spark particles
+      // Draw velocity-aligned spark particle streaks with fade
       for (const p of particles) {
         const alpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
         ctx.globalAlpha = alpha;
+        ctx.lineWidth = p.size * (0.5 + 0.5 * alpha);
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
 

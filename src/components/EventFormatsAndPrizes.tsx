@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Award, Bot, Clock, Info, Medal, Swords, Trophy, Users, Zap } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { GoalImpactHeader } from './GoalImpactHeader';
+import { HudTiltCard } from './HudTiltCard';
 
 type EventViewMode = 'all' | 'open-play' | 'tournaments';
 
@@ -24,52 +26,38 @@ export function EventFormatsAndPrizes() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header + Mode Toggle */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="mb-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"
-        >
-          <div>
-            <p className="font-mono-hud text-xs font-semibold uppercase tracking-[0.22em] text-[#00E676]">
-              [ EVENT FORMATS // ENTRY FEES &amp; PRIZE POOL ]
-            </p>
-            <h2
-              id="formats-heading"
-              className="mt-1.5 font-display text-3xl sm:text-4xl lg:text-5xl font-bold italic uppercase tracking-tight text-[#F8FAFC]"
+        <GoalImpactHeader
+          eyebrow="[ EVENT FORMATS // ENTRY FEES & PRIZE POOL ]"
+          title="CHOOSE YOUR ARENA MODE"
+          headingId="formats-heading"
+          rightSlot={
+            <div
+              role="tablist"
+              aria-label="Event format view filter"
+              className="flex flex-wrap gap-2"
             >
-              CHOOSE YOUR ARENA MODE
-            </h2>
-          </div>
-
-          {/* Interactive Comparison Filter */}
-          <div
-            role="tablist"
-            aria-label="Event format view filter"
-            className="flex flex-wrap gap-2"
-          >
-            {VIEW_TABS.map((tab) => {
-              const active = viewMode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setViewMode(tab.id)}
-                  className={`hud-chamfer-sm px-3.5 py-2 font-mono-hud text-[11px] font-bold tracking-[0.14em] border transition-colors cursor-pointer ${
-                    active
-                      ? 'border-[#00E676] bg-[#00E676] text-[#0B0F19]'
-                      : 'border-[#00E676]/30 bg-[#111827] text-[#F8FAFC] hover:border-[#00E676]/70'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </motion.div>
+              {VIEW_TABS.map((tab) => {
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setViewMode(tab.id)}
+                    className={`hud-chamfer-sm px-3.5 py-2 font-mono-hud text-[11px] font-bold tracking-[0.14em] border transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#00E676] bg-[#00E676] text-[#0B0F19]'
+                        : 'border-[#00E676]/30 bg-[#111827] text-[#F8FAFC] hover:border-[#00E676]/70'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          }
+        />
 
         {/* Side-by-Side Comparison Cards */}
         <AnimatePresence mode="wait">
@@ -85,11 +73,8 @@ export function EventFormatsAndPrizes() {
           >
             {/* EVENT 1: OPEN PLAY */}
             {showOpenPlay && (
-              <article
-                className={`hud-chamfer hud-brackets pitch-grid-bg p-6 flex flex-col justify-between ${
-                  viewMode === 'all' ? 'lg:col-span-5' : ''
-                }`}
-              >
+              <div className={viewMode === 'all' ? 'lg:col-span-5' : ''}>
+                <HudTiltCard className="hud-chamfer hud-brackets pitch-grid-bg p-6 flex flex-col justify-between">
                 <div>
                   <div className="flex items-start justify-between gap-3 border-b border-[#00E676]/25 pb-4">
                     <div>
@@ -170,16 +155,18 @@ export function EventFormatsAndPrizes() {
                   <span>DAYS 1, 2 &amp; 3</span>
                   <span className="text-[#00E676]">PAY &amp; PLAY AT DESK</span>
                 </div>
-              </article>
+                </HudTiltCard>
+              </div>
             )}
 
             {/* EVENT 2: KNOCKOUT TOURNAMENTS */}
             {showTournaments && (
-              <article
-                className={`hud-chamfer hud-brackets pitch-grid-bg p-6 flex flex-col justify-between border-[#FFB300]/45 ${
-                  viewMode === 'all' ? 'lg:col-span-7' : ''
-                }`}
-              >
+              <div className={viewMode === 'all' ? 'lg:col-span-7' : ''}>
+                <HudTiltCard
+                  accentColor="#FFB300"
+                  glareRgb="255, 179, 0"
+                  className="hud-chamfer hud-brackets pitch-grid-bg p-6 flex flex-col justify-between border-[#FFB300]/45"
+                >
                 <div>
                   <div className="flex items-start justify-between gap-3 border-b border-[#FFB300]/30 pb-4">
                     <div>
@@ -345,7 +332,8 @@ export function EventFormatsAndPrizes() {
                     <span className="text-[#94A3B8]">NO 3RD-PLACE MATCH</span>
                   </div>
                 </div>
-              </article>
+                </HudTiltCard>
+              </div>
             )}
           </motion.div>
         </AnimatePresence>

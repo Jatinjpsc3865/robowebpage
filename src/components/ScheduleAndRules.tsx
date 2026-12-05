@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, Clock, MapPin, ShieldCheck } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { GoalImpactHeader } from './GoalImpactHeader';
+import { HudTiltCard } from './HudTiltCard';
 
 interface ScheduleBlock {
   time: string;
@@ -183,23 +185,11 @@ export function ScheduleAndRules() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="mb-10"
-        >
-          <p className="font-mono-hud text-xs font-semibold uppercase tracking-[0.22em] text-[#00E676]">
-            [ BROADCAST SCHEDULE &amp; ARENA REGULATIONS ]
-          </p>
-          <h2
-            id="schedule-heading"
-            className="mt-1.5 font-display text-3xl sm:text-4xl lg:text-5xl font-bold italic uppercase tracking-tight text-[#F8FAFC]"
-          >
-            3-DAY MATCH TIMETABLE &amp; RULES
-          </h2>
-        </motion.div>
+        <GoalImpactHeader
+          eyebrow="[ BROADCAST SCHEDULE & ARENA REGULATIONS ]"
+          title="3-DAY MATCH TIMETABLE & RULES"
+          headingId="schedule-heading"
+        />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Left 7 cols: 3-Day Schedule Tabs + Venue Pin */}
@@ -237,7 +227,7 @@ export function ScheduleAndRules() {
             </div>
 
             {/* Active Day Panel */}
-            <div className="hud-chamfer hud-brackets p-5 sm:p-6">
+            <HudTiltCard as="div" className="hud-chamfer hud-brackets p-5 sm:p-6">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentDay.id}
@@ -285,10 +275,15 @@ export function ScheduleAndRules() {
                   </div>
                 </motion.div>
               </AnimatePresence>
-            </div>
+            </HudTiltCard>
 
             {/* Arena Venue Pin Card */}
-            <div className="hud-chamfer p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#FFB300]/35">
+            <HudTiltCard
+              as="div"
+              accentColor="#FFB300"
+              glareRgb="255, 179, 0"
+              className="hud-chamfer p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#FFB300]/35"
+            >
               <div className="flex items-start gap-3.5">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#FFB300]/45 bg-[#0B0F19] hud-chamfer-sm">
                   <MapPin className="h-5 w-5 text-[#FFB300]" aria-hidden="true" />
@@ -308,12 +303,12 @@ export function ScheduleAndRules() {
               <div className="font-mono-hud text-xs text-[#00E676] border border-[#00E676]/35 bg-[#0B0F19] px-3 py-2 hud-chamfer-sm shrink-0 self-start sm:self-center">
                 GATE_02 // ARENA DESK
               </div>
-            </div>
+            </HudTiltCard>
           </div>
 
           {/* Right 5 cols: 5-Point Official Arena Rules */}
           <div className="lg:col-span-5">
-            <div className="hud-chamfer hud-brackets pitch-grid-bg p-5 sm:p-6 h-full flex flex-col justify-between">
+            <HudTiltCard as="div" className="hud-chamfer hud-brackets pitch-grid-bg p-5 sm:p-6 h-full flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between border-b border-[#00E676]/25 pb-3 mb-5">
                   <div>
@@ -389,7 +384,7 @@ export function ScheduleAndRules() {
                 <span>REFEREE CALLS ARE FINAL</span>
                 <span className="text-[#00E676]">FAIR PLAY // 4WD</span>
               </div>
-            </div>
+            </HudTiltCard>
           </div>
         </div>
       </div>
