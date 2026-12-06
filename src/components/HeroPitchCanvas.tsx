@@ -1,7 +1,18 @@
 import { useEffect, useRef } from 'react';
+import { playGoalHorn } from '../utils/sfx';
 
 interface HeroPitchCanvasProps {
   containerRef: React.RefObject<HTMLElement | null>;
+  onGoalScored?: (scorer: 'green' | 'amber') => void;
+}
+
+interface SkidMark {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  life: number;
+  maxLife: number;
 }
 
 interface Vec2 {
@@ -64,21 +75,32 @@ interface PitchBounds {
   goalTop: number;
   goalBottom: number;
   goalDepth: number;
+  goalWidth: number;
+  carWidth: number;
+  carHeight: number;
+  ballRadius: number;
+  maxSpeed: number;
+  acceleration: number;
+  maxBallSpeed: number;
 }
 
 function computePitchBounds(width: number, height: number): PitchBounds {
-  const padX = Math.max(14, Math.min(44, width * 0.032));
-  const padY = Math.max(14, Math.min(36, height * 0.048));
+  const padX = Math.max(12, Math.min(44, width * 0.032));
+  const padY = Math.max(12, Math.min(36, height * 0.048));
   const left = padX;
   const right = Math.max(left + 120, width - padX);
   const top = padY;
   const bottom = Math.max(top + 120, height - padY);
   const pitchW = right - left;
   const pitchH = bottom - top;
+  const minDim = Math.min(width, height);
+  const scaleFactor = Math.max(0.48, Math.min(1.12, minDim / 640));
+
   const chamfer = Math.min(46, Math.min(pitchW, pitchH) * 0.11);
-  const goalHalf = Math.min(92, pitchH * 0.18);
+  const goalWidth = Math.max(76, Math.min(200, pitchH * 0.28));
+  const goalHalf = goalWidth * 0.5;
   const cy = (top + bottom) * 0.5;
-  const goalDepth = Math.min(46, pitchW * 0.045);
+  const goalDepth = Math.max(20, Math.min(46, minDim * 0.065));
 
   return {
     width,
@@ -91,6 +113,13 @@ function computePitchBounds(width: number, height: number): PitchBounds {
     goalTop: cy - goalHalf,
     goalBottom: cy + goalHalf,
     goalDepth,
+    goalWidth,
+    carWidth: Math.max(16, Math.round(26 * scaleFactor)),
+    carHeight: Math.max(11, Math.round(18 * scaleFactor)),
+    ballRadius: Math.max(6, Math.round(10 * scaleFactor)),
+    maxSpeed: Math.round(335 * scaleFactor),
+    acceleration: Math.round(620 * scaleFactor),
+    maxBallSpeed: Math.max(240, pitchW * 0.85),
   };
 }
 
@@ -194,7 +223,16 @@ function normalizeAngle(angle: number): number {
   return a;
 }
 
-function drawBot(ctx: CanvasRenderingContext2D, bot: BotState): void {
+function drawBot(
+  ctx: CanvasRenderingContext2D,
+  bot: BotState,
+  carWidth: number,
+  carHeight: number,
+  kickoffArmingPulse: number
+): void {
+  const sx = carWidth / 26;
+  const sy = carHeight / 18;
+
   // 1. Tapering neon tire ribbon trail behind rear axle
   if (bot.trail.length > 1) {
     for (let i = 1; i < bot.trail.length; i++) {
@@ -202,7 +240,7 @@ function drawBot(ctx: CanvasRenderingContext2D, bot: BotState): void {
       const p1 = bot.trail[i];
       const t = i / (bot.trail.length - 1);
       ctx.strokeStyle = `rgba(${bot.accentRgb}, ${(t * 0.42).toFixed(3)})`;
-      ctx.lineWidth = 1.5 + t * 5.5;
+      ctx.lineWidth = (1.5 + t * 5.5) * Math.max(0.65, sx);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
@@ -211,10 +249,11 @@ function drawBot(ctx: CanvasRenderingContext2D, bot: BotState): void {
     }
   }
 
-  // 2. Top-down 4WD Chassis (26px x 18px) + 4 dark wheel treads + front U-shaped ball holder
+  // 2. Top-down 4WD Chassis (proportional carWidth x carHeight) + 4 dark wheel treads + front U-shaped ball holder
   ctx.save();
   ctx.translate(bot.x, bot.y);
   ctx.rotate(bot.angle);
+  ctx.scale(sx, sy);
 
   // Outer soft glow halo
   ctx.fillStyle = `rgba(${bot.accentRgb}, 0.16)`;
@@ -246,8 +285,14 @@ function drawBot(ctx: CanvasRenderingContext2D, bot: BotState): void {
   ctx.fill();
   ctx.stroke();
 
-  // Inner ESP32/core indicator
-  ctx.fillStyle = bot.color;
+  // Inner ESP32/core indicator (pulses while arming during 1.2s kickoff hold)
+  if (kickoffArmingPulse > 0) {
+    ctx.fillStyle = `rgba(${bot.accentRgb}, ${(0.45 + 0.55 * kickoffArmingPulse).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(-1, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = kickoffArmingPulse > 0.5 ? '#FFFFFF' : bot.color;
   ctx.fillRect(-5, -3.5, 8, 7);
 
   // Front U-shaped ball holder (protruding at +x nose)
@@ -349,8 +394,10 @@ function drawMagneticBoostPad(
   ctx.restore();
 }
 
-export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
+export function HeroPitchCanvas({ containerRef, onGoalScored }: HeroPitchCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onGoalScoredRef = useRef(onGoalScored);
+  onGoalScoredRef.current = onGoalScored;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -376,35 +423,70 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
 
     syncCanvasSize(bounds.width, bounds.height);
 
+    const initPitchW = bounds.right - bounds.left;
+    const initPitchH = bounds.bottom - bounds.top;
+    const initCenterX = (bounds.left + bounds.right) * 0.5;
+    const initCenterY = (bounds.top + bounds.bottom) * 0.5;
+
+    const getKickoffState = () => {
+      const pw = bounds.right - bounds.left;
+      const ph = bounds.bottom - bounds.top;
+      const cx = (bounds.left + bounds.right) * 0.5;
+      const cy = (bounds.top + bounds.bottom) * 0.5;
+
+      const ballYOffset = (Math.random() * 2 - 1) * (ph * 0.08);
+      const ballVyDrift = (Math.random() > 0.5 ? 1 : -1) * 25;
+
+      const b0x = bounds.left + pw * 0.2;
+      const b0y = bounds.top + ph * 0.32;
+      const b1x = bounds.left + pw * 0.8;
+      const b1y = bounds.top + ph * 0.68;
+
+      return {
+        bx: cx,
+        by: cy + ballYOffset,
+        bvx: 0,
+        bvy: ballVyDrift,
+        b0x,
+        b0y,
+        b0Angle: Math.atan2(cy - b0y, cx - b0x),
+        b1x,
+        b1y,
+        b1Angle: Math.atan2(cy - b1y, cx - b1x),
+      };
+    };
+
+    const kickoff = getKickoffState();
+
     // Simulation state
     const ball: BallState = {
-      x: bounds.width * 0.5,
-      y: bounds.height * 0.5,
-      vx: 220,
-      vy: 135,
-      radius: 10,
+      x: kickoff.bx,
+      y: kickoff.by,
+      vx: kickoff.bvx,
+      vy: kickoff.bvy,
+      radius: bounds.ballRadius,
       respawnTimer: 0,
       scale: 1,
     };
 
     const bots: [BotState, BotState] = [
       {
-        x: bounds.left + (bounds.right - bounds.left) * 0.25,
-        y: bounds.height * 0.45,
+        x: kickoff.b0x,
+        y: kickoff.b0y,
         vx: 0,
         vy: 0,
-        angle: 0,
+        angle: kickoff.b0Angle,
         color: '#00E676',
         accentRgb: '0, 230, 118',
         trail: [],
         kickCooldown: 0,
       },
       {
-        x: bounds.left + (bounds.right - bounds.left) * 0.75,
-        y: bounds.height * 0.55,
+        x: kickoff.b1x,
+        y: kickoff.b1y,
         vx: 0,
         vy: 0,
-        angle: Math.PI,
+        angle: kickoff.b1Angle,
         color: '#FFB300',
         accentRgb: '255, 179, 0',
         trail: [],
@@ -412,8 +494,14 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       },
     ];
 
+    void initPitchW;
+    void initPitchH;
+    void initCenterX;
+    void initCenterY;
+
     const particles: SparkParticle[] = [];
     const shockwaves: ShockwaveRing[] = [];
+    const skidMarks: SkidMark[] = [];
 
     // Pointer / Touch Magnetic Boost Pad state
     const pointer = {
@@ -431,6 +519,9 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
     };
 
     let shakeTimer = 0;
+    let kickoffPauseTimer = 1.2;
+    let timeSinceKickoff = 0;
+    let goalScored = false;
     let totalTime = 0;
     let trailTimer = 0;
 
@@ -496,7 +587,10 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       const combLen = Math.hypot(combX, combY) || 1;
 
       const currentSpeed = Math.hypot(ball.vx, ball.vy);
-      const launchSpeed = Math.min(960, Math.max(currentSpeed, 290) * 1.5);
+      const launchSpeed = Math.min(
+        bounds.maxBallSpeed,
+        Math.max(currentSpeed, bounds.maxSpeed * 0.85) * 1.5
+      );
       ball.vx = (combX / combLen) * launchSpeed;
       ball.vy = (combY / combLen) * launchSpeed;
       pointer.deflectCooldown = 0.22;
@@ -575,12 +669,14 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
         const w = Math.max(320, Math.round(entry.contentRect.width));
         const h = Math.max(320, Math.round(entry.contentRect.height));
         syncCanvasSize(w, h);
+        ball.radius = bounds.ballRadius;
         // Clamp existing entities smoothly inside updated bounds without resetting
         ball.x = Math.min(bounds.right - ball.radius, Math.max(bounds.left + ball.radius, ball.x));
         ball.y = Math.min(bounds.bottom - ball.radius, Math.max(bounds.top + ball.radius, ball.y));
+        const botPad = Math.max(12, bounds.carWidth * 0.55);
         for (const bot of bots) {
-          bot.x = Math.min(bounds.right - 16, Math.max(bounds.left + 16, bot.x));
-          bot.y = Math.min(bounds.bottom - 16, Math.max(bounds.top + 16, bot.y));
+          bot.x = Math.min(bounds.right - botPad, Math.max(bounds.left + botPad, bot.x));
+          bot.y = Math.min(bounds.bottom - botPad, Math.max(bounds.top + botPad, bot.y));
         }
       }
     });
@@ -643,17 +739,42 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
     };
 
     const triggerGoal = (scoringColor: string, goalX: number, goalY: number) => {
+      if (goalScored) return;
+      goalScored = true;
+
       spawnSparks(goalX, goalY, 35, scoringColor, 140, 520, false);
       spawnShockwave(goalX, goalY, 175, scoringColor);
       shakeTimer = 0.18;
+      kickoffPauseTimer = 1.2;
+      timeSinceKickoff = 0;
 
-      ball.x = (bounds.left + bounds.right) * 0.5;
-      ball.y = (bounds.top + bounds.bottom) * 0.5;
-      const dir = Math.random() > 0.5 ? 1 : -1;
-      ball.vx = dir * (110 + Math.random() * 80);
-      ball.vy = (Math.random() - 0.5) * 160;
-      ball.respawnTimer = 0.36;
+      playGoalHorn();
+      onGoalScoredRef.current?.(scoringColor === '#00E676' ? 'green' : 'amber');
+
+      const resetState = getKickoffState();
+      ball.x = resetState.bx;
+      ball.y = resetState.by;
+      ball.vx = resetState.bvx;
+      ball.vy = resetState.bvy;
+      ball.respawnTimer = 0.42;
       ball.scale = 0.1;
+
+      // Asymmetric defensive-zone kickoff spawns
+      bots[0].x = resetState.b0x;
+      bots[0].y = resetState.b0y;
+      bots[0].vx = 0;
+      bots[0].vy = 0;
+      bots[0].angle = resetState.b0Angle;
+      bots[0].trail = [];
+      bots[0].kickCooldown = 0.3;
+
+      bots[1].x = resetState.b1x;
+      bots[1].y = resetState.b1y;
+      bots[1].vx = 0;
+      bots[1].vy = 0;
+      bots[1].angle = resetState.b1Angle;
+      bots[1].trail = [];
+      bots[1].kickCooldown = 0.3;
     };
 
     let rafId = 0;
@@ -665,6 +786,14 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       totalTime += dt;
 
       if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+      if (kickoffPauseTimer > 0) {
+        kickoffPauseTimer = Math.max(0, kickoffPauseTimer - dt);
+      } else {
+        timeSinceKickoff += dt;
+        if (goalScored && timeSinceKickoff > 0.2) {
+          goalScored = false;
+        }
+      }
       if (pointer.deflectCooldown > 0) {
         pointer.deflectCooldown = Math.max(0, pointer.deflectCooldown - dt);
       }
@@ -688,14 +817,14 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       // Update ball physics
       if (ball.respawnTimer > 0) {
         ball.respawnTimer = Math.max(0, ball.respawnTimer - dt);
-        const progress = 1 - ball.respawnTimer / 0.36;
+        const progress = 1 - ball.respawnTimer / 0.42;
         // Pop-in spring overshoot curve
-        ball.scale = progress < 0.7 ? (progress / 0.7) * 1.25 : 1.25 - ((progress - 0.7) / 0.3) * 0.25;
+        ball.scale = progress < 0.7 ? (progress / 0.7) * 1.2 : 1.2 - ((progress - 0.7) / 0.3) * 0.2;
       } else {
         ball.scale = 1;
 
         // Two-Stage Magnetic Pull + Explosive Deflection
-        if (pointer.alpha > 0.08) {
+        if (kickoffPauseTimer <= 0 && pointer.alpha > 0.08) {
           const dx = pointer.x - ball.x;
           const dy = pointer.y - ball.y;
           const dist = Math.hypot(dx, dy);
@@ -721,129 +850,237 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
         ball.vx *= damping;
         ball.vy *= damping;
 
-        clampToChamferedWalls(ball, ball.radius, 0.85, true);
+        // Cap maximum ball shot velocity relative to pitch width
+        const ballSpeed = Math.hypot(ball.vx, ball.vy);
+        if (ballSpeed > bounds.maxBallSpeed) {
+          ball.vx = (ball.vx / ballSpeed) * bounds.maxBallSpeed;
+          ball.vy = (ball.vy / ballSpeed) * bounds.maxBallSpeed;
+        }
 
-        // Live Goal Detection (Left or Right Goal Box)
-        if (ball.x - ball.radius <= bounds.left + bounds.goalDepth * 0.35) {
-          if (ball.y > bounds.goalTop && ball.y < bounds.goalBottom) {
-            triggerGoal('#FFB300', bounds.left + 12, ball.y);
+        // Realistic ball-wall bounce damping (0.78); block goal crossing during 3.0s grace period
+        clampToChamferedWalls(ball, ball.radius, 0.78, timeSinceKickoff > 3.0);
+
+        // Angled goalpost deflection so off-center shots bounce back into play for longer rallies
+        const postRadius = Math.max(4, ball.radius * 0.55);
+        const posts = [
+          { px: bounds.left, py: bounds.goalTop },
+          { px: bounds.left, py: bounds.goalBottom },
+          { px: bounds.right, py: bounds.goalTop },
+          { px: bounds.right, py: bounds.goalBottom },
+        ];
+        for (const post of posts) {
+          const pdx = ball.x - post.px;
+          const pdy = ball.y - post.py;
+          const pDist = Math.hypot(pdx, pdy);
+          const minDist = ball.radius + postRadius;
+          if (pDist > 0.001 && pDist < minDist) {
+            const nx = pdx / pDist;
+            const ny = pdy / pDist;
+            ball.x = post.px + nx * minDist;
+            ball.y = post.py + ny * minDist;
+            const vDotN = ball.vx * nx + ball.vy * ny;
+            if (vDotN < 0) {
+              ball.vx -= 1.82 * vDotN * nx;
+              ball.vy -= 1.82 * vDotN * ny;
+            }
           }
-        } else if (ball.x + ball.radius >= bounds.right - bounds.goalDepth * 0.35) {
-          if (ball.y > bounds.goalTop && ball.y < bounds.goalBottom) {
-            triggerGoal('#00E676', bounds.right - 12, ball.y);
+        }
+
+        // Goal Cooldown & Anti-Insta-Goal Guard (3.0s grace period + full radius cross)
+        if (timeSinceKickoff > 3.0 && !goalScored) {
+          const insidePostsY =
+            ball.y > bounds.goalTop + ball.radius && ball.y < bounds.goalBottom - ball.radius;
+          if (insidePostsY) {
+            if (ball.x + ball.radius <= bounds.left) {
+              triggerGoal('#FFB300', bounds.left + 8, ball.y);
+            } else if (ball.x - ball.radius >= bounds.right) {
+              triggerGoal('#00E676', bounds.right - 8, ball.y);
+            }
           }
         }
       }
 
-      // Update 2 Autonomous 4WD RC Bots (Skid-Steer Drift Physics)
+      // Update 2 Autonomous 4WD RC Bots (hold cleanly during 1.2s kickoff pause)
       const predX = ball.x + ball.vx * 0.25;
       const predY = ball.y + ball.vy * 0.25;
 
       trailTimer += dt;
-      const recordTrail = trailTimer >= 0.022;
+      const recordTrail = kickoffPauseTimer <= 0 && trailTimer >= 0.022;
       if (recordTrail) trailTimer = 0;
 
-      for (let i = 0; i < bots.length; i++) {
-        const bot = bots[i];
-        if (bot.kickCooldown > 0) bot.kickCooldown = Math.max(0, bot.kickCooldown - dt);
+      if (kickoffPauseTimer <= 0) {
+        const botScale = bounds.carWidth / 26;
+        const botRadius = Math.max(10, bounds.carWidth * 0.58);
+        const pitchCenterY = (bounds.top + bounds.bottom) * 0.5;
 
-        // Slight team offset so both bots don't mirror identical paths when ball is centered
-        const angleToTarget = Math.atan2(predY - bot.y, predX - bot.x);
-        const angleDiff = normalizeAngle(angleToTarget - bot.angle);
-        const maxTurnRate = i === 0 ? 4.8 : 4.4;
-        const maxTurnStep = maxTurnRate * dt;
-        bot.angle = normalizeAngle(
-          bot.angle + Math.max(-maxTurnStep, Math.min(maxTurnStep, angleDiff))
-        );
+        for (let i = 0; i < bots.length; i++) {
+          const bot = bots[i];
+          if (bot.kickCooldown > 0) bot.kickCooldown = Math.max(0, bot.kickCooldown - dt);
 
-        const fx = Math.cos(bot.angle);
-        const fy = Math.sin(bot.angle);
-        const rx = -fy;
-        const ry = fx;
+          // Smart Flanking & Offset Approach AI (aim behind ball relative to target goal)
+          const targetGoalX = i === 0 ? bounds.right : bounds.left;
+          const targetGoalY = pitchCenterY;
+          const gdx = predX - targetGoalX;
+          const gdy = predY - targetGoalY;
+          const gDist = Math.hypot(gdx, gdy) || 1;
 
-        // Forward acceleration modulated by turn sharpness for drift corners
-        const alignment = Math.max(0.35, Math.cos(angleDiff));
-        const accel = (i === 0 ? 640 : 610) * alignment;
-        bot.vx += fx * accel * dt;
-        bot.vy += fy * accel * dt;
+          // Offset point slightly behind ball on bot's attacking side
+          const behindOffset = 26 * botScale;
+          let aimX = predX + (gdx / gDist) * behindOffset;
+          let aimY = predY + (gdy / gDist) * behindOffset;
 
-        // Skid-steer lateral tire friction + forward drag
-        const forwardVel = bot.vx * fx + bot.vy * fy;
-        const lateralVel = bot.vx * rx + bot.vy * ry;
+          // If bot is on the wrong side of the ball, flank around laterally instead of own-goaling
+          const onWrongSide = i === 0 ? bot.x > predX - 8 * botScale : bot.x < predX + 8 * botScale;
+          if (onWrongSide) {
+            const flankDir = bot.y <= predY ? -1 : 1;
+            aimY += flankDir * (48 * botScale);
+          }
 
-        const dampedForward = forwardVel * Math.exp(-1.55 * dt);
-        const dampedLateral = lateralVel * Math.exp(-5.4 * dt);
+          // Subtle sinusoidal steering jitter (±12 deg = ±0.209 rad) + post-shot curve-away
+          const jitterRad =
+            (Math.sin(totalTime * (2.1 + i * 0.7) + i * 2.4) * 0.14 +
+              Math.cos(totalTime * (3.7 - i * 0.5) + i) * 0.069);
+          const postShotCurve =
+            bot.kickCooldown > 0 ? (i === 0 ? 0.95 : -0.95) * (bot.kickCooldown / 0.6) : 0;
 
-        bot.vx = fx * dampedForward + rx * dampedLateral;
-        bot.vy = fy * dampedForward + ry * dampedLateral;
+          const desiredAngle =
+            Math.atan2(aimY - bot.y, aimX - bot.x) + jitterRad + postShotCurve;
+          const angleDiff = normalizeAngle(desiredAngle - bot.angle);
+          const maxTurnRate = i === 0 ? 4.2 : 3.9;
+          const maxTurnStep = maxTurnRate * dt;
+          bot.angle = normalizeAngle(
+            bot.angle + Math.max(-maxTurnStep, Math.min(maxTurnStep, angleDiff))
+          );
 
-        // Cap max bot speed
-        const speed = Math.hypot(bot.vx, bot.vy);
-        const maxSpeed = 350;
-        if (speed > maxSpeed) {
-          bot.vx = (bot.vx / speed) * maxSpeed;
-          bot.vy = (bot.vy / speed) * maxSpeed;
-        }
+          const fx = Math.cos(bot.angle);
+          const fy = Math.sin(bot.angle);
+          const rx = -fy;
+          const ry = fx;
 
-        bot.x += bot.vx * dt;
-        bot.y += bot.vy * dt;
+          // Forward acceleration modulated by turn sharpness for drift corners (proportional)
+          const alignment = Math.max(0.35, Math.cos(angleDiff));
+          const accel = bounds.acceleration * (i === 0 ? 1 : 0.95) * alignment;
+          bot.vx += fx * accel * dt;
+          bot.vy += fy * accel * dt;
 
-        clampToChamferedWalls(bot, 15, 0.45, false);
+          // Skid-steer lateral tire friction + forward drag
+          const forwardVel = bot.vx * fx + bot.vy * fy;
+          const lateralVel = bot.vx * rx + bot.vy * ry;
 
-        if (recordTrail) {
-          bot.trail.push({
-            x: bot.x - fx * 12,
-            y: bot.y - fy * 12,
-          });
-          if (bot.trail.length > 18) {
-            bot.trail.shift();
+          const dampedForward = forwardVel * Math.exp(-1.55 * dt);
+          const dampedLateral = lateralVel * Math.exp(-5.4 * dt);
+
+          bot.vx = fx * dampedForward + rx * dampedLateral;
+          bot.vy = fy * dampedForward + ry * dampedLateral;
+
+          // Cap max bot speed proportionally
+          const speed = Math.hypot(bot.vx, bot.vy);
+          if (speed > bounds.maxSpeed) {
+            bot.vx = (bot.vx / speed) * bounds.maxSpeed;
+            bot.vy = (bot.vy / speed) * bounds.maxSpeed;
+          }
+
+          const prevBotX = bot.x;
+          const prevBotY = bot.y;
+          const prevFx = fx;
+          const prevFy = fy;
+
+          bot.x += bot.vx * dt;
+          bot.y += bot.vy * dt;
+
+          clampToChamferedWalls(bot, botRadius, 0.45, false);
+
+          // Leave subtle dark-emerald tire skid marks during sharp skid-steer spins
+          if (Math.abs(angleDiff) > 0.35 || Math.abs(lateralVel) > 55 * botScale) {
+            const prevAxleX = prevBotX - prevFx * (10 * botScale);
+            const prevAxleY = prevBotY - prevFy * (10 * botScale);
+            const curAxleX = bot.x - fx * (10 * botScale);
+            const curAxleY = bot.y - fy * (10 * botScale);
+            for (const side of [-1, 1]) {
+              skidMarks.push({
+                x1: prevAxleX + rx * side * (9 * botScale),
+                y1: prevAxleY + ry * side * (9 * botScale),
+                x2: curAxleX + rx * side * (9 * botScale),
+                y2: curAxleY + ry * side * (9 * botScale),
+                life: 1.5,
+                maxLife: 1.5,
+              });
+            }
+            if (skidMarks.length > 180) {
+              skidMarks.splice(0, skidMarks.length - 180);
+            }
+          }
+
+          if (recordTrail) {
+            bot.trail.push({
+              x: bot.x - fx * (12 * botScale),
+              y: bot.y - fy * (12 * botScale),
+            });
+            if (bot.trail.length > 18) {
+              bot.trail.shift();
+            }
+          }
+
+          // Front U-shaped ball holder collision & capped Kick Impulse
+          if (ball.respawnTimer <= 0 && bot.kickCooldown <= 0) {
+            const holderX = bot.x + fx * (14 * botScale);
+            const holderY = bot.y + fy * (14 * botScale);
+            const dx = ball.x - holderX;
+            const dy = ball.y - holderY;
+            const dist = Math.hypot(dx, dy);
+            const hitDist = ball.radius + 11 * botScale;
+
+            if (dist < hitDist) {
+              const nx = dist > 0.01 ? dx / dist : fx;
+              const ny = dist > 0.01 ? dy / dist : fy;
+              const overlap = hitDist - dist;
+              ball.x += nx * overlap;
+              ball.y += ny * overlap;
+
+              const kickImpulse = bounds.maxSpeed * 0.78 + Math.hypot(bot.vx, bot.vy) * 0.55;
+              ball.vx = fx * kickImpulse + nx * (95 * botScale);
+              ball.vy = fy * kickImpulse + ny * (95 * botScale);
+
+              const shotSpeed = Math.hypot(ball.vx, ball.vy);
+              if (shotSpeed > bounds.maxBallSpeed) {
+                ball.vx = (ball.vx / shotSpeed) * bounds.maxBallSpeed;
+                ball.vy = (ball.vy / shotSpeed) * bounds.maxBallSpeed;
+              }
+              bot.kickCooldown = 0.6; // 0.6s post-shot cooldown so bot curves away cleanly
+
+              const kickAngle = Math.atan2(ball.vy, ball.vx);
+              spawnSparks(holderX, holderY, 8, bot.color, 130, 340, false, kickAngle, 1.1);
+            }
           }
         }
 
-        // Front U-shaped ball holder collision & Kick Impulse
-        if (ball.respawnTimer <= 0 && bot.kickCooldown <= 0) {
-          const holderX = bot.x + fx * 14;
-          const holderY = bot.y + fy * 14;
-          const dx = ball.x - holderX;
-          const dy = ball.y - holderY;
-          const dist = Math.hypot(dx, dy);
-          const hitDist = ball.radius + 11;
+        // Bot-to-bot separation impulse
+        const sepDist = bounds.carWidth * 1.08;
+        const bdx = bots[1].x - bots[0].x;
+        const bdy = bots[1].y - bots[0].y;
+        const bDist = Math.hypot(bdx, bdy);
+        if (bDist > 0 && bDist < sepDist) {
+          const nx = bdx / bDist;
+          const ny = bdy / bDist;
+          const push = (sepDist - bDist) * 0.5;
+          bots[0].x -= nx * push;
+          bots[0].y -= ny * push;
+          bots[1].x += nx * push;
+          bots[1].y += ny * push;
 
-          if (dist < hitDist) {
-            const nx = dist > 0.01 ? dx / dist : fx;
-            const ny = dist > 0.01 ? dy / dist : fy;
-            const overlap = hitDist - dist;
-            ball.x += nx * overlap;
-            ball.y += ny * overlap;
-
-            const kickImpulse = 290 + Math.hypot(bot.vx, bot.vy) * 0.65;
-            ball.vx = fx * kickImpulse + nx * 110;
-            ball.vy = fy * kickImpulse + ny * 110;
-            bot.kickCooldown = 0.1;
-
-            const kickAngle = Math.atan2(ball.vy, ball.vx);
-            spawnSparks(holderX, holderY, 8, bot.color, 130, 340, false, kickAngle, 1.1);
-          }
+          bots[0].vx -= nx * 55;
+          bots[0].vy -= ny * 55;
+          bots[1].vx += nx * 55;
+          bots[1].vy += ny * 55;
         }
       }
 
-      // Bot-to-bot separation impulse
-      const bdx = bots[1].x - bots[0].x;
-      const bdy = bots[1].y - bots[0].y;
-      const bDist = Math.hypot(bdx, bdy);
-      if (bDist > 0 && bDist < 28) {
-        const nx = bdx / bDist;
-        const ny = bdy / bDist;
-        const push = (28 - bDist) * 0.5;
-        bots[0].x -= nx * push;
-        bots[0].y -= ny * push;
-        bots[1].x += nx * push;
-        bots[1].y += ny * push;
-
-        bots[0].vx -= nx * 65;
-        bots[0].vy -= ny * 65;
-        bots[1].vx += nx * 65;
-        bots[1].vy += ny * 65;
+      // Update skid marks
+      for (let i = skidMarks.length - 1; i >= 0; i--) {
+        skidMarks[i].life -= dt;
+        if (skidMarks[i].life <= 0) {
+          skidMarks.splice(i, 1);
+        }
       }
 
       // Update spark particles
@@ -892,6 +1129,20 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
       // 1. Blit offscreen cached static stadium pitch
       ctx.drawImage(offscreen, 0, 0, bounds.width, bounds.height);
 
+      // 1b. Subtle fading dark-emerald tire skid marks
+      if (skidMarks.length > 0) {
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.6;
+        for (const m of skidMarks) {
+          const alpha = Math.max(0, m.life / m.maxLife);
+          ctx.strokeStyle = `rgba(0, 168, 92, ${(alpha * 0.28).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(m.x1, m.y1);
+          ctx.lineTo(m.x2, m.y2);
+          ctx.stroke();
+        }
+      }
+
       // 2. Additive neon bloom for dynamic entities, trails, reticle & sparks
       ctx.globalCompositeOperation = 'lighter';
 
@@ -927,9 +1178,11 @@ export function HeroPitchCanvas({ containerRef }: HeroPitchCanvasProps) {
         ctx.stroke();
       }
 
-      // Draw bots & motion ribbon tire trails
-      drawBot(ctx, bots[0]);
-      drawBot(ctx, bots[1]);
+      // Draw bots & motion ribbon tire trails (pulse LEDs during 1.2s kickoff hold)
+      const kickoffArmingPulse =
+        kickoffPauseTimer > 0 ? 0.5 + 0.5 * Math.sin(totalTime * 14) : 0;
+      drawBot(ctx, bots[0], bounds.carWidth, bounds.carHeight, kickoffArmingPulse);
+      drawBot(ctx, bots[1], bounds.carWidth, bounds.carHeight, kickoffArmingPulse);
 
       // Draw expanding shockwave rings
       for (const s of shockwaves) {

@@ -1,7 +1,10 @@
-import { CheckCircle2, ClipboardCheck, QrCode, Users } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, ClipboardCheck, QrCode, Ticket, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { GoalImpactHeader } from './GoalImpactHeader';
 import { HudTiltCard } from './HudTiltCard';
+import { triggerCtaShockwave } from '../utils/shockwave';
+import { playUiTick } from '../utils/sfx';
 
 const PROTOCOL_STEPS = [
   {
@@ -41,11 +44,13 @@ const CHECKLIST_ITEMS = [
 ];
 
 export function WalkInProtocol() {
+  const [passArmed, setPassArmed] = useState(false);
+
   return (
     <section
       id="walk-in-protocol"
       aria-labelledby="protocol-heading"
-      className="relative w-full border-b border-[#00E676]/20 bg-[#0B0F19] py-20 sm:py-28"
+      className="relative w-full border-b border-[#00E676]/20 bg-transparent py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
@@ -116,21 +121,44 @@ export function WalkInProtocol() {
           })}
         </div>
 
-        {/* "Before You Walk Up" Tactical Checklist Bar */}
+        {/* Interactive Chamfered "ARENA PIT-PASS" Walk-In Ticket Block */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.4, delay: 0.12, ease: 'easeOut' }}
-          className="mt-8"
+          className="mt-10"
         >
-          <HudTiltCard as="div" className="hud-chamfer hud-brackets p-4 sm:p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="shrink-0">
-                <span className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-[#FFB300] block">
-                  PRE-MATCH CHECKLIST
+          <HudTiltCard
+            as="div"
+            accentColor="#FFB300"
+            glareRgb="255, 179, 0"
+            className="hud-chamfer border-[#FFB300]/45 bg-[#111827]/95 overflow-hidden"
+          >
+            {/* Ticket Header with Animated Horizontal Laser Scanline */}
+            <div className="relative overflow-hidden border-b border-dashed border-[#FFB300]/35 bg-[#0B0F19]/90 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div
+                aria-hidden="true"
+                className="pit-scanline pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#00FF88]/25 to-transparent"
+              />
+              <div className="relative z-10 flex items-center gap-2.5">
+                <Ticket className="h-4 w-4 text-[#FFB300]" aria-hidden="true" />
+                <span className="font-mono-hud text-xs font-bold uppercase tracking-[0.2em] text-[#FFB300]">
+                  ARENA PIT-PASS // IRL WALK-IN ONLY
                 </span>
-                <h3 className="font-display text-lg sm:text-xl font-bold italic uppercase text-[#F8FAFC]">
+              </div>
+              <span className="relative z-10 font-mono-hud text-[10px] tracking-[0.18em] text-[#00FF88]">
+                PASS ID: RF-DESK-001 • NO ONLINE FORM
+              </span>
+            </div>
+
+            {/* Ticket Body */}
+            <div className="p-5 sm:p-6 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="shrink-0">
+                <span className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-[#00E676] block">
+                  WALK UP • PAY AT DESK • PLAY
+                </span>
+                <h3 className="mt-1 font-display text-xl sm:text-2xl font-bold italic uppercase text-[#F8FAFC]">
                   BEFORE YOU WALK UP
                 </h3>
               </div>
@@ -149,6 +177,22 @@ export function WalkInProtocol() {
                   </li>
                 ))}
               </ul>
+
+              <button
+                type="button"
+                onPointerDown={triggerCtaShockwave}
+                onClick={() => {
+                  playUiTick();
+                  setPassArmed((prev) => !prev);
+                }}
+                className={`cta-shockwave hud-chamfer-sm shrink-0 px-4 py-2.5 font-mono-hud text-xs font-bold tracking-wider border transition-colors cursor-pointer ${
+                  passArmed
+                    ? 'border-[#00FF88] bg-[#00FF88] text-[#0B0F19]'
+                    : 'border-[#FFB300]/60 bg-[#0B0F19] text-[#FFB300] hover:bg-[#FFB300]/10'
+                }`}
+              >
+                {passArmed ? 'PIT-PASS VERIFIED ✓' : 'VERIFY PIT-PASS'}
+              </button>
             </div>
           </HudTiltCard>
         </motion.div>

@@ -1,4 +1,5 @@
-import { Radio } from 'lucide-react';
+import { Radio, Volume2, VolumeX } from 'lucide-react';
+import { toggleSfx, useSfxEnabled } from '../utils/sfx';
 
 const TICKER_ITEMS = [
   'OPEN PLAY FROM ₹50',
@@ -11,6 +12,7 @@ const TICKER_ITEMS = [
 
 export function BroadcastTicker() {
   const repeatedSegment = TICKER_ITEMS.join('  •  ');
+  const sfxOn = useSfxEnabled();
 
   return (
     <header
@@ -56,10 +58,28 @@ export function BroadcastTicker() {
           />
         </div>
 
-        {/* Right Telemetry Chip (Desktop) */}
-        <div className="hidden md:flex shrink-0 items-center gap-2 border-l border-[#00E676]/25 bg-[#111827] px-3 h-full font-mono-hud text-[11px] tracking-widest text-[#94A3B8]">
-          <span className="text-[#FFB300]">3-DAY EVENT</span>
-          <span className="text-[#00E676]">ESP32/8266 WIFI</span>
+        {/* Right Telemetry Chip + SFX Toggle Pill */}
+        <div className="flex shrink-0 items-center gap-2 border-l border-[#00E676]/25 bg-[#111827] px-2.5 sm:px-3 h-full font-mono-hud text-[10px] sm:text-[11px] tracking-widest text-[#94A3B8]">
+          <span className="hidden lg:inline text-[#FFB300]">3-DAY EVENT</span>
+          <span className="hidden md:inline text-[#00E676]">ESP32/8266 WIFI</span>
+          <button
+            type="button"
+            onClick={toggleSfx}
+            aria-pressed={sfxOn}
+            aria-label={sfxOn ? 'Disable Web Audio SFX' : 'Enable Web Audio SFX'}
+            className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[10px] font-bold tracking-wider transition-colors cursor-pointer hud-chamfer-sm ${
+              sfxOn
+                ? 'border-[#00E676] bg-[#00E676]/15 text-[#00E676]'
+                : 'border-white/15 bg-[#0B0F19] text-[#94A3B8] hover:border-[#00E676]/50 hover:text-[#F8FAFC]'
+            }`}
+          >
+            {sfxOn ? (
+              <Volume2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3 w-3 shrink-0" aria-hidden="true" />
+            )}
+            <span>SFX: {sfxOn ? 'ON' : 'OFF'}</span>
+          </button>
         </div>
       </div>
     </header>

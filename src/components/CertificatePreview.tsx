@@ -64,7 +64,7 @@ export function CertificatePreview() {
     <section
       id="certificate-preview"
       aria-labelledby="certificate-heading"
-      className="relative w-full border-t border-[#00E676]/20 bg-[#0B0F19] py-20 sm:py-28"
+      className="relative w-full border-t border-[#00E676]/20 bg-transparent py-20 sm:py-28"
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <GoalImpactHeader

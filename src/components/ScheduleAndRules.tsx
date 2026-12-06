@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Clock, MapPin, ShieldCheck } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { GoalImpactHeader } from './GoalImpactHeader';
 import { HudTiltCard } from './HudTiltCard';
+import { playUiTick } from '../utils/sfx';
 
 interface ScheduleBlock {
   time: string;
@@ -162,8 +163,11 @@ function getTagClasses(highlight?: ScheduleBlock['highlight']) {
   return 'border-[#00E676]/50 bg-[#00E676]/15 text-[#00E676]';
 }
 
+const DAY_THRESHOLDS = [0.12, 0.48, 0.82];
+
 export function ScheduleAndRules() {
-  const [activeDayId, setActiveDayId] = useState<string>(SCHEDULE_DAYS[0].id);
+  const timelineRef = useRef<HTMLDivElement | null>(null);
+  const [timelineProgress, setTimelineProgress] = useState(0);
   const [openRules, setOpenRules] = useState<Record<string, boolean>>({
     '01': true,
     '02': true,
@@ -171,9 +175,41 @@ export function ScheduleAndRules() {
     '04': true,
     '05': true,
   });
-  const currentDay = SCHEDULE_DAYS.find((d) => d.id === activeDayId) ?? SCHEDULE_DAYS[0];
+
+  useEffect(() => {
+    let rafId: number | null = null;
+
+    const measure = () => {
+      rafId = null;
+      const el = timelineRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const startY = window.innerHeight * 0.78;
+      const endY = window.innerHeight * 0.28;
+      const travel = Math.max(1, rect.height + (startY - endY) * 0.35);
+      const raw = (startY - rect.top) / travel;
+      const clamped = Math.max(0, Math.min(1, raw));
+      setTimelineProgress((prev) => (Math.abs(prev - clamped) < 0.004 ? prev : clamped));
+    };
+
+    const schedule = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(measure);
+    };
+
+    measure();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   const toggleRule = (num: string) => {
+    playUiTick();
     setOpenRules((prev) => ({ ...prev, [num]: !prev[num] }));
   };
 
@@ -181,7 +217,7 @@ export function ScheduleAndRules() {
     <section
       id="schedule-and-rules"
       aria-labelledby="schedule-heading"
-      className="relative w-full bg-[#0B0F19] py-20 sm:py-28"
+      className="relative w-full bg-transparent py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
@@ -192,90 +228,117 @@ export function ScheduleAndRules() {
         />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left 7 cols: 3-Day Schedule Tabs + Venue Pin */}
-          <div className="lg:col-span-7 flex flex-col gap-5">
-            {/* Day Tabs */}
-            <div
-              role="tablist"
-              aria-label="Event schedule by day"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
-            >
-              {SCHEDULE_DAYS.map((day) => {
-                const isSelected = day.id === activeDayId;
+          {/* Left 7 cols: Scroll-Driven Neon Laser Timeline + Venue Pin */}
+          <div className="lg:col-span-7 flex flex-col gap-6">
+            <div ref={timelineRef} className="relative pl-7 sm:pl-9 space-y-5">
+              {/* Vertical Progress Track + Glowing #00FF88 Fill Line */}
+              <div
+                aria-hidden="true"
+                className="absolute left-[11px] sm:left-[15px] top-4 bottom-4 w-[2px] bg-[#1E293B]"
+              >
+                <div
+                  className="h-full w-full bg-[#00FF88] shadow-[0_0_12px_rgba(0,255,136,0.75)]"
+                  style={{
+                    transformOrigin: 'top',
+                    transform: `scaleY(${timelineProgress})`,
+                    transition: 'transform 80ms linear',
+                  }}
+                />
+              </div>
+
+              {SCHEDULE_DAYS.map((day, idx) => {
+                const isLit = timelineProgress >= DAY_THRESHOLDS[idx];
                 return (
-                  <button
-                    key={day.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActiveDayId(day.id)}
-                    className={`hud-chamfer-sm px-3.5 py-3 text-left border transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'border-[#00E676] bg-[#00E676] text-[#0B0F19]'
-                        : 'border-[#00E676]/30 bg-[#111827] text-[#F8FAFC] hover:border-[#00E676]/70'
-                    }`}
-                  >
-                    <div className="font-mono-hud text-[10px] font-bold tracking-[0.16em] opacity-80">
-                      {day.shortLabel}
+                  <div key={day.id} className="relative">
+                    {/* Timeline Day Node + Pulsing Sonar Ring */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute -left-7 sm:-left-9 top-6 flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center"
+                    >
+                      {isLit && (
+                        <motion.span
+                          animate={{ scale: [1, 1.9], opacity: [0.75, 0] }}
+                          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }}
+                          className="absolute inset-0 rounded-full border border-[#00FF88]"
+                        />
+                      )}
+                      <span
+                        className={`relative h-3 w-3 rounded-full border-2 transition-colors duration-300 ${
+                          isLit
+                            ? 'border-[#00FF88] bg-[#00FF88] shadow-[0_0_12px_#00FF88]'
+                            : 'border-[#475569] bg-[#0B0F19]'
+                        }`}
+                      />
                     </div>
-                    <div className="font-display text-xs sm:text-sm font-bold italic uppercase leading-tight mt-0.5">
-                      {day.tabLabel.replace(`${day.shortLabel}: `, '')}
+
+                    {/* Day Card (opacity: 0.55 dimmed -> 1.0 illuminated, zero horizontal shift) */}
+                    <div
+                      style={{
+                        opacity: isLit ? 1 : 0.55,
+                        transition: 'opacity 320ms ease',
+                      }}
+                    >
+                      <HudTiltCard
+                        as="div"
+                        accentColor={isLit ? '#00FF88' : '#00E676'}
+                        className={`hud-chamfer hud-brackets p-4 sm:p-5 transition-colors ${
+                          isLit ? 'border-[#00FF88]/55' : 'border-white/10'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#00E676]/20 pb-2.5 mb-3">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`font-mono-hud text-[10px] font-bold px-2 py-0.5 border ${
+                                isLit
+                                  ? 'border-[#00FF88] bg-[#00FF88]/15 text-[#00FF88]'
+                                  : 'border-white/15 bg-[#0B0F19] text-[#94A3B8]'
+                              }`}
+                            >
+                              {day.shortLabel}
+                            </span>
+                            <h3 className="font-display text-base sm:text-lg font-bold italic uppercase text-[#F8FAFC]">
+                              {day.tabLabel.replace(`${day.shortLabel}: `, '')}
+                            </h3>
+                          </div>
+                          <span className="font-mono-hud text-[11px] text-[#94A3B8]">
+                            {day.subtitle}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {day.blocks.map((block) => (
+                            <div
+                              key={block.title}
+                              className="border border-white/10 bg-[#0B0F19]/90 p-3 flex flex-col gap-1.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="inline-flex items-center gap-1.5 font-mono-hud text-[11px] font-semibold text-[#00E676]">
+                                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>{block.time}</span>
+                                </div>
+                                <span
+                                  className={`font-mono-hud text-[10px] font-bold tracking-[0.15em] px-2 py-0.5 border hud-chamfer-sm ${getTagClasses(
+                                    block.highlight
+                                  )}`}
+                                >
+                                  {block.tag}
+                                </span>
+                              </div>
+                              <h4 className="font-display text-sm sm:text-base font-bold italic uppercase text-[#F8FAFC]">
+                                {block.title}
+                              </h4>
+                              <p className="text-xs text-[#94A3B8] leading-relaxed">
+                                {block.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </HudTiltCard>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
-
-            {/* Active Day Panel */}
-            <HudTiltCard as="div" className="hud-chamfer hud-brackets p-5 sm:p-6">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentDay.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.22, ease: 'easeOut' }}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#00E676]/20 pb-3 mb-4">
-                    <h3 className="font-display text-lg sm:text-xl font-bold italic uppercase text-[#F8FAFC]">
-                      {currentDay.tabLabel}
-                    </h3>
-                    <span className="font-mono-hud text-[11px] text-[#94A3B8]">
-                      {currentDay.subtitle}
-                    </span>
-                  </div>
-
-                  <div className="space-y-3">
-                    {currentDay.blocks.map((block) => (
-                      <div
-                        key={block.title}
-                        className="border border-white/10 bg-[#0B0F19]/90 p-3.5 sm:p-4 flex flex-col gap-2"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="inline-flex items-center gap-2 font-mono-hud text-xs font-semibold text-[#00E676]">
-                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{block.time}</span>
-                          </div>
-                          <span
-                            className={`font-mono-hud text-[10px] font-bold tracking-[0.15em] px-2 py-0.5 border hud-chamfer-sm ${getTagClasses(
-                              block.highlight
-                            )}`}
-                          >
-                            {block.tag}
-                          </span>
-                        </div>
-                        <h4 className="font-display text-base sm:text-lg font-bold italic uppercase text-[#F8FAFC]">
-                          {block.title}
-                        </h4>
-                        <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
-                          {block.detail}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </HudTiltCard>
 
             {/* Arena Venue Pin Card */}
             <HudTiltCard

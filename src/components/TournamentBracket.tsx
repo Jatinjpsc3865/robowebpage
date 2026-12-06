@@ -62,7 +62,7 @@ export function TournamentBracket() {
   const lineWidth = (isActive: boolean) => (isActive ? 2 : 1);
 
   return (
-    <div className="mt-14 pt-12 border-t border-[#00E676]/20">
+    <div id="tournament" className="mt-14 pt-12 border-t border-[#00E676]/20 scroll-mt-14">
       {/* Header & Interactive Mode Switcher */}
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>

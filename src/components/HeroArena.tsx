@@ -1,7 +1,9 @@
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarPlus, Coins, Share2, ShieldAlert, Trophy, Users, Zap } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { HeroPitchCanvas } from './HeroPitchCanvas';
+import { playUiTick } from '../utils/sfx';
+import { triggerCtaShockwave } from '../utils/shockwave';
 
 function buildWhatsAppShareUrl(): string {
   const message =
@@ -85,9 +87,30 @@ const TELEMETRY_PILLS = [
 
 export function HeroArena() {
   const heroSectionRef = useRef<HTMLElement | null>(null);
+  const [goalBanner, setGoalBanner] = useState<'green' | 'amber' | null>(null);
+  const goalTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (goalTimerRef.current !== null) {
+        window.clearTimeout(goalTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleGoalScored = useCallback((scorer: 'green' | 'amber') => {
+    setGoalBanner(scorer);
+    if (goalTimerRef.current !== null) {
+      window.clearTimeout(goalTimerRef.current);
+    }
+    goalTimerRef.current = window.setTimeout(() => {
+      setGoalBanner(null);
+    }, 1400);
+  }, []);
 
   return (
     <section
+      id="hero-pitch"
       ref={heroSectionRef}
       aria-labelledby="hero-title"
       className="relative min-h-[calc(100svh-2.5rem)] w-full overflow-hidden border-b border-[#00E676]/25 bg-[#0B0F19] flex flex-col justify-between"
@@ -98,8 +121,28 @@ export function HeroArena() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
       >
-        <HeroPitchCanvas containerRef={heroSectionRef} />
+        <HeroPitchCanvas containerRef={heroSectionRef} onGoalScored={handleGoalScored} />
       </div>
+
+      {/* Pitch Goal HUD Overlay Flash */}
+      <AnimatePresence>
+        {goalBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: -10, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            aria-live="polite"
+            className={`pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 border px-4 py-1.5 font-mono-hud text-xs font-bold tracking-[0.22em] bg-[#0B0F19]/90 backdrop-blur-sm hud-chamfer-sm ${
+              goalBanner === 'green'
+                ? 'border-[#00E676] text-[#00E676] shadow-[0_0_20px_rgba(0,230,118,0.45)]'
+                : 'border-[#FFB300] text-[#FFB300] shadow-[0_0_20px_rgba(255,179,0,0.45)]'
+            }`}
+          >
+            GOAL // +1
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Subtle Dark Radial Vignette behind Hero Headline for High Text Contrast */}
       <div
@@ -179,10 +222,9 @@ export function HeroArena() {
             href={buildWhatsAppShareUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-            className="hud-chamfer-sm inline-flex items-center justify-center gap-2.5 bg-[#00E676] px-6 py-3.5 font-display text-base font-bold italic uppercase tracking-wider text-[#0B0F19] shadow-[0_0_24px_rgba(0,230,118,0.3)] hover:bg-[#19f58b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00E676] cursor-pointer"
+            onPointerDown={triggerCtaShockwave}
+            onClick={() => playUiTick()}
+            className="cta-shockwave hud-chamfer-sm inline-flex items-center justify-center gap-2.5 bg-[#00E676] px-6 py-3.5 font-display text-base font-bold italic uppercase tracking-wider text-[#0B0F19] shadow-[0_0_24px_rgba(0,230,118,0.3)] hover:bg-[#19f58b] transition-[background-color,box-shadow,opacity] duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00E676] cursor-pointer"
           >
             <Share2 className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
             <span>Challenge a Friend</span>
@@ -190,11 +232,12 @@ export function HeroArena() {
 
           <motion.button
             type="button"
-            onClick={downloadDeskReminderIcs}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-            className="hud-chamfer-sm inline-flex items-center justify-center gap-2.5 border border-[#FFB300]/65 bg-[#111827]/95 px-6 py-3.5 font-display text-base font-bold italic uppercase tracking-wider text-[#FFB300] hover:bg-[#FFB300]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB300] cursor-pointer"
+            onPointerDown={triggerCtaShockwave}
+            onClick={() => {
+              playUiTick();
+              downloadDeskReminderIcs();
+            }}
+            className="cta-shockwave hud-chamfer-sm inline-flex items-center justify-center gap-2.5 border border-[#FFB300]/65 bg-[#111827]/95 px-6 py-3.5 font-display text-base font-bold italic uppercase tracking-wider text-[#FFB300] hover:bg-[#FFB300]/10 transition-[background-color,box-shadow,opacity] duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB300] cursor-pointer"
           >
             <CalendarPlus className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
             <span>Remind Me (Desk Opening)</span>
