@@ -115,7 +115,7 @@ export function HeroArena() {
       aria-labelledby="hero-title"
       className="relative min-h-[calc(100svh-2.5rem)] w-full overflow-hidden border-b border-[#00E676]/25 bg-[#0B0F19] flex flex-col justify-between"
     >
-      {/* Dedicated Canvas Injection Layer for Interactive Pitch Simulation */}
+      {/* Dedicated Canvas Injection Layer for Autonomous Pitch Match */}
       <div
         id="hero-canvas-layer"
         aria-hidden="true"
@@ -124,7 +124,7 @@ export function HeroArena() {
         <HeroPitchCanvas containerRef={heroSectionRef} onGoalScored={handleGoalScored} />
       </div>
 
-      {/* Pitch Goal HUD Overlay Flash */}
+      {/* Pitch Goal HUD Overlay Pulse */}
       <AnimatePresence>
         {goalBanner && (
           <motion.div
